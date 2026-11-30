@@ -61,7 +61,14 @@ export function LandingEnginePreview() {
             <g key={pillar.key}>
               <line x1={pillar.x} y1={pillar.y} x2="210" y2="170" stroke={selected.key === pillar.key ? '#C7EBA0' : '#315A4D'} strokeWidth={selected.key === pillar.key ? 2 : 1} />
               <circle cx={pillar.x} cy={pillar.y} r={selected.key === pillar.key ? 35 : 29} fill={selected.key === pillar.key ? '#C7EBA0' : '#183E32'} stroke="#567C66" strokeWidth="1" />
-              <text x={pillar.x} y={pillar.y + 4} textAnchor="middle" fill={selected.key === pillar.key ? '#133B2D' : '#D9E7DE'} fontSize={pillar.key === 'Stress' ? 10 : 12} fontFamily="sans-serif">{pillar.label}</text>
+              {pillar.key === 'Stress' ? (
+                <text x={pillar.x} y={pillar.y - 3} textAnchor="middle" fill={selected.key === pillar.key ? '#133B2D' : '#D9E7DE'} fontSize="11" fontFamily="sans-serif">
+                  <tspan x={pillar.x} dy="0">Stress &amp;</tspan>{' '}
+                  <tspan x={pillar.x} dy="13">support</tspan>
+                </text>
+              ) : (
+                <text x={pillar.x} y={pillar.y + 4} textAnchor="middle" fill={selected.key === pillar.key ? '#133B2D' : '#D9E7DE'} fontSize="12" fontFamily="sans-serif">{pillar.label}</text>
+              )}
             </g>
           ))}
           <circle cx="210" cy="170" r="57" fill="#F4F5E9" />

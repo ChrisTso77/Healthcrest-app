@@ -22,6 +22,7 @@ import {
   type JourneyConstraint,
 } from "@/lib/education/startJourney";
 import { ModalDialog } from "@/components/ModalDialog";
+import { useReducedMotion } from "@/lib/accessibility/useReducedMotion";
 import {
   pillarsReducer,
   initialPillarsState,
@@ -87,8 +88,15 @@ export function ExplorerPrototype({
   const returningFromScanner = useRef(false);
   const [habit, setHabit] = useState(openingHabit);
   const [step, setStep] = useState(0);
+  const lessonHeading = useRef<HTMLHeadingElement>(null);
+  const [habitSelection, setHabitSelection] = useState(0);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
+  useEffect(() => {
+    if (habitSelection === 0) return;
+    lessonHeading.current?.focus({ preventScroll: true });
+    document.getElementById("ev2-lesson")?.scrollIntoView({ block: "start" });
+  }, [habitSelection]);
   useEffect(() => {
     if (focusStep.current) {
       focusStep.current = false;
@@ -115,6 +123,8 @@ export function ExplorerPrototype({
   const [drawer, setDrawer] = useState(false);
   const [three, setThree] = useState(false);
   const [paused, setPaused] = useState(true);
+  const prefersReducedMotion = useReducedMotion();
+  const motionPlaying = !paused && !prefersReducedMotion;
   const [support, setSupport] = useState("Talk with someone you trust");
   const [notice, setNotice] = useState("");
   const icons = [Activity, Leaf, Moon, HeartHandshake];
@@ -282,12 +292,7 @@ export function ExplorerPrototype({
                 setStep(0);
                 dispatch({ type: "SET_SCENE", payload: item.scene });
                 setNotice("");
-                document
-                  .getElementById("ev2-title")
-                  ?.focus({ preventScroll: true });
-                document
-                  .getElementById("ev2-lesson")
-                  ?.scrollIntoView({ block: "start" });
+                setHabitSelection((count) => count + 1);
               }}
             >
               <span className="ev2-icon" aria-hidden="true">
@@ -314,7 +319,7 @@ export function ExplorerPrototype({
           <div className="ev2-section-head">
             <div>
               <p className="ev2-eyebrow">YOUR GUIDED LESSON</p>
-              <h2 id="ev2-title" tabIndex={-1}>
+              <h2 id="ev2-title" ref={lessonHeading} tabIndex={-1}>
                 {h.name}
               </h2>
             </div>
@@ -353,13 +358,33 @@ export function ExplorerPrototype({
                 <>
                   <OptionalScene state={state} paused={paused} />
                   <button
-                    aria-pressed={!paused}
-                    onClick={() => setPaused(!paused)}
+                    type="button"
+                    aria-pressed={motionPlaying}
+                    aria-describedby={
+                      prefersReducedMotion ? "ev2-motion-note" : undefined
+                    }
+                    onClick={() => {
+                      const nextPaused = !paused;
+                      setPaused(nextPaused);
+                      if (prefersReducedMotion && !nextPaused) {
+                        setNotice(
+                          "Automatic 3D motion stays paused because your device requests reduced motion.",
+                        );
+                      }
+                    }}
                   >
                     {paused
                       ? "Play illustration motion"
-                      : "Pause illustration motion"}
+                      : prefersReducedMotion
+                        ? "Motion paused by reduced-motion setting"
+                        : "Pause illustration motion"}
                   </button>
+                  {prefersReducedMotion && (
+                    <p id="ev2-motion-note">
+                      Automatic 3D motion stays paused while your device’s
+                      reduced-motion setting is active.
+                    </p>
+                  )}
                   <p>{guide.visual}</p>
                 </>
               )}
@@ -382,7 +407,7 @@ export function ExplorerPrototype({
                   </strong>
                 </p>
               </div>
-              <p className="ev2-delta" role="status">
+              <p className="ev2-delta" role={drawer ? undefined : "status"}>
                 {settingDelta(beginning, value, h.changeUnit)} from opening
                 example.
               </p>
@@ -393,7 +418,7 @@ export function ExplorerPrototype({
                 anatomy or predictions.
               </p>
             </div>
-            <div className="ev2-copy" aria-live="polite">
+            <div className="ev2-copy">
               <div className="ev2-lesson-icon" aria-hidden="true">
                 {(() => {
                   const Icon = icons[habit];
@@ -581,8 +606,8 @@ export function ExplorerPrototype({
             </details>
           </div>
         </section>
-        <p role="status" className="ev2-notice">
-          {notice}
+        <p role={drawer ? undefined : "status"} className="ev2-notice">
+          {drawer ? "" : notice}
         </p>
         <footer className="ev2-footer">
           {reviewMode ? "Educational prototype" : "Educational Explorer"} · no
@@ -605,6 +630,7 @@ export function ExplorerPrototype({
           className="ev2-modal ev2-intro-dialog"
           initiallyOpen
           ready={introductionPhase !== "pending"}
+          fallbackFocusId="ev2-title"
         >
           <div className="ev2-dialog-content">
             <p className="ev2-eyebrow">WELCOME TO THE EXPLORER</p>

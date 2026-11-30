@@ -56,7 +56,7 @@ function CanvasPlaceholder() {
         LOADING HABIT EXPLORER...
       </p>
 
-      <p className="text-[10px] font-mono text-slate-500 mt-1">
+      <p className="text-[10px] font-mono text-slate-300 mt-1">
         Preparing the interactive illustration
       </p>
     </div>
