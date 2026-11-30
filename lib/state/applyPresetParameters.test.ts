@@ -59,4 +59,64 @@ describe('applyPresetParameters', () => {
     expect(result).not.toBe(current);
     expect(current).toEqual(snapshot);
   });
+
+  test('defensively clamps out-of-range numeric preset parameters', () => {
+    const belowMin = applyPresetParameters(current, {
+      ...FALLBACK_PRESETS[0],
+      parameters: {
+        aerobicMins: -50,
+        strengthDays: -2,
+        sleepDuration: -4,
+        wholeFoodRatio: -10,
+        stressLevel: -5,
+        alcoholUnits: -1,
+      },
+    });
+
+    expect(belowMin).toMatchObject({
+      aerobicVolume: 0,
+      resistanceDays: 0,
+      sleepDuration: 0,
+      wholeFoodRatio: 0,
+      perceivedStress: 0,
+      alcoholUnits: 0,
+    });
+
+    const aboveMax = applyPresetParameters(current, {
+      ...FALLBACK_PRESETS[0],
+      parameters: {
+        aerobicMins: 99999,
+        strengthDays: 42,
+        sleepDuration: 99,
+        wholeFoodRatio: 500,
+        stressLevel: 999,
+        alcoholUnits: 5000,
+      },
+    });
+
+    expect(aboveMax).toMatchObject({
+      aerobicVolume: 1000,
+      resistanceDays: 7,
+      sleepDuration: 24,
+      wholeFoodRatio: 100,
+      perceivedStress: 10,
+      alcoholUnits: 100,
+    });
+  });
+
+  test('preserves current values when a preset contains non-finite numbers', () => {
+    const result = applyPresetParameters(current, {
+      ...FALLBACK_PRESETS[0],
+      parameters: {
+        aerobicMins: Number.NaN,
+        strengthDays: Number.POSITIVE_INFINITY,
+        sleepDuration: Number.NEGATIVE_INFINITY,
+        wholeFoodRatio: Number.NaN,
+        stressLevel: Number.POSITIVE_INFINITY,
+        alcoholUnits: Number.NEGATIVE_INFINITY,
+      },
+    });
+
+    expect(result).toEqual(current);
+  });
 });
