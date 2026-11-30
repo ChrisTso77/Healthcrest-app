@@ -1,31 +1,74 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { assertStructuredData } from './structured-data-contract.mjs';
 import { CANONICAL_ORIGIN, RELEASE_HEADER, assertReleaseCommit, releaseProvenance, releaseTarget } from './release-identity.mjs';
 
 const canonicalOrigin = CANONICAL_ORIGIN;
-let origin = null;
-let expectedCommit = null;
 const output = 'artifacts/release-readiness';
 const requiredPaths = ['/', '/start', '/learn', '/engine', '/next-step', '/about', '/contact', '/storage', '/privacy',
   '/learn/movement-and-strength', '/learn/balanced-meals', '/learn/sleep-routines', '/learn/stress-and-support'];
-const report = { origin, canonicalOrigin, passed: false, checks: [], provenance: releaseProvenance(process.env),
-  release: { mode: 'unresolved', expectedCommit: null, observedCommit: null, identityVerified: false, compiledCommit: null, runtimeIdentityProbe: false } };
-let server;
-let serverExited = false;
-let browser;
-const telemetryRequests = [];
-const failedAssets = [];
-const invalidAssetTypes = new Set();
-const checkedAssetTypes = new Set();
-const internalPaths = new Set();
-const pageIds = new Map();
-const internalFragments = new Map();
-const pageMetadata = [];
-const structuredPages = [];
-const iconPaths = new Set();
+
+export const REQUIRED_CSP_DIRECTIVES = [
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "form-action 'self'",
+];
+
+export const REQUIRED_PERMISSIONS_POLICY = [
+  'camera=()',
+  'microphone=()',
+  'geolocation=()',
+  'payment=()',
+  'usb=()',
+  'browsing-topics=()',
+];
+
+const MIN_HSTS_MAX_AGE = 31_536_000;
+
+function ensure(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+export function assertSecurityHeaders(headers, { label, origin = 'http://127.0.0.1:3002' } = {}) {
+  const contextLabel = label || 'response';
+  ensure(headers && typeof headers === 'object', 'Missing response headers: ' + contextLabel);
+  const normalized = Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key.toLowerCase(), typeof value === 'string' ? value.trim() : ''])
+  );
+
+  ensure(normalized['referrer-policy'] === 'no-referrer', 'Missing no-referrer header: ' + contextLabel);
+  ensure(normalized['x-content-type-options'] === 'nosniff', 'Missing nosniff header: ' + contextLabel);
+
+  const csp = normalized['content-security-policy'];
+  ensure(Boolean(csp), 'Missing Content-Security-Policy header: ' + contextLabel);
+  const cspDirectives = csp.split(';').map(part => part.trim()).filter(Boolean);
+  for (const directive of REQUIRED_CSP_DIRECTIVES) {
+    ensure(cspDirectives.includes(directive), `Missing Content-Security-Policy directive "${directive}": ${contextLabel}`);
+  }
+
+  ensure(normalized['x-frame-options'] === 'SAMEORIGIN', 'Missing X-Frame-Options SAMEORIGIN header: ' + contextLabel);
+
+  const permissionsPolicy = normalized['permissions-policy'];
+  ensure(Boolean(permissionsPolicy), 'Missing Permissions-Policy header: ' + contextLabel);
+  const permissionDirectives = permissionsPolicy.split(',').map(part => part.trim()).filter(Boolean);
+  for (const directive of REQUIRED_PERMISSIONS_POLICY) {
+    ensure(permissionDirectives.includes(directive), `Missing Permissions-Policy directive "${directive}": ${contextLabel}`);
+  }
+
+  if (origin && new URL(origin).protocol === 'https:') {
+    const hsts = normalized['strict-transport-security'];
+    ensure(Boolean(hsts), 'Missing Strict-Transport-Security header on HTTPS origin: ' + contextLabel);
+    const maxAgeMatch = /(?:^|;\s*)max-age=(\d+)(?:$|;|\s)/i.exec(hsts);
+    ensure(
+      Boolean(maxAgeMatch && Number(maxAgeMatch[1]) >= MIN_HSTS_MAX_AGE),
+      'Strict-Transport-Security max-age must be at least 31536000 seconds on HTTPS origin: ' + contextLabel
+    );
+  }
+}
 
 async function checkPageStructuredData(page, path) {
   const snapshot = await page.evaluate(isGuide => {
@@ -64,55 +107,72 @@ async function checkPageStructuredData(page, path) {
   return assertStructuredData(snapshot, canonicalOrigin);
 }
 
-function ensure(condition, message) {
-  if (!condition) throw new Error(message);
-}
-async function check(name, run) {
-  try {
-    const detail = await run();
-    report.checks.push({ name, passed: true, ...detail });
-    console.log('RELEASE_CHECK ' + JSON.stringify({ name, passed: true, ...detail }));
-    return detail;
-  } catch (error) {
-    report.checks.push({ name, passed: false, message: error.message });
-    throw error;
-  }
-}
+export async function runReleaseCheck() {
+  let origin = null;
+  let expectedCommit = null;
+  const report = { origin, canonicalOrigin, passed: false, checks: [], provenance: releaseProvenance(process.env),
+    release: { mode: 'unresolved', expectedCommit: null, observedCommit: null, identityVerified: false, compiledCommit: null, runtimeIdentityProbe: false } };
+  let server;
+  let serverExited = false;
+  let browser;
+  const telemetryRequests = [];
+  const failedAssets = [];
+  const invalidAssetTypes = new Set();
+  const checkedAssetTypes = new Set();
+  const internalPaths = new Set();
+  const pageIds = new Map();
+  const internalFragments = new Map();
+  const pageMetadata = [];
+  const structuredPages = [];
+  const iconPaths = new Set();
 
-await mkdir(output, { recursive: true });
-try {
-  const target = releaseTarget(process.env);
-  origin = target.origin;
-  expectedCommit = target.expectedCommit;
-  report.origin = origin;
-  report.release.mode = target.mode;
-  report.release.expectedCommit = expectedCommit;
-  if (!target.suppliedOrigin) {
-    // Deliberately use a different runtime value in commit-bound local CI. The
-    // response must retain the build manifest's commit, proving a runtime env
-    // change cannot relabel the tested build. No deployed settings are changed.
-    const runtimeCommit = expectedCommit === '0'.repeat(40) ? '1'.repeat(40) : '0'.repeat(40);
-    const serverEnvironment = expectedCommit ? { ...process.env, HEALTHCREST_BUILD_COMMIT: runtimeCommit, VERCEL_GIT_COMMIT_SHA: runtimeCommit } : process.env;
-    report.release.runtimeIdentityProbe = Boolean(expectedCommit);
-    server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3002'], { stdio: 'inherit', env: serverEnvironment });
-    server.on('error', () => { serverExited = true; });
-    server.on('exit', () => { serverExited = true; });
-    let ready = false;
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-      if (serverExited) throw new Error('Release-check production server could not start.');
-      try {
-        const response = await fetch(origin, { signal: AbortSignal.timeout(1000) });
-        if (response.ok) { ready = true; break; }
-      } catch { /* Wait for the built application to start. */ }
-      await delay(250);
+  async function check(name, run) {
+    try {
+      const detail = await run();
+      report.checks.push({ name, passed: true, ...detail });
+      console.log('RELEASE_CHECK ' + JSON.stringify({ name, passed: true, ...detail }));
+      return detail;
+    } catch (error) {
+      report.checks.push({ name, passed: false, message: error.message });
+      throw error;
     }
-    ensure(ready, 'Release-check production server did not become ready.');
   }
 
-  browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
-  context.setDefaultTimeout(10_000);
-  context.setDefaultNavigationTimeout(20_000);
+  await mkdir(output, { recursive: true });
+  try {
+    const target = releaseTarget(process.env);
+    origin = target.origin;
+    expectedCommit = target.expectedCommit;
+    report.origin = origin;
+    report.release.mode = target.mode;
+    report.release.expectedCommit = expectedCommit;
+    if (!target.suppliedOrigin) {
+      // Deliberately use a different runtime value in commit-bound local CI. The
+      // response must retain the build manifest's commit, proving a runtime env
+      // change cannot relabel the tested build. No deployed settings are changed.
+      const runtimeCommit = expectedCommit === '0'.repeat(40) ? '1'.repeat(40) : '0'.repeat(40);
+      const serverEnvironment = expectedCommit ? { ...process.env, HEALTHCREST_BUILD_COMMIT: runtimeCommit, VERCEL_GIT_COMMIT_SHA: runtimeCommit } : process.env;
+      report.release.runtimeIdentityProbe = Boolean(expectedCommit);
+      server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3002'], { stdio: 'inherit', env: serverEnvironment });
+      server.on('error', () => { serverExited = true; });
+      server.on('exit', () => { serverExited = true; });
+      let ready = false;
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        if (serverExited) throw new Error('Release-check production server could not start.');
+        try {
+          const response = await fetch(origin, { signal: AbortSignal.timeout(1000) });
+          if (response.ok) { ready = true; break; }
+        } catch { /* Wait for the built application to start. */ }
+        await delay(250);
+      }
+      ensure(ready, 'Release-check production server did not become ready.');
+    }
+
+    const { chromium } = await import('@playwright/test');
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    context.setDefaultTimeout(10_000);
+    context.setDefaultNavigationTimeout(20_000);
   // Audit a fresh visitor without contacting unrelated third-party services.
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();
@@ -175,8 +235,7 @@ try {
       if (expectedCommit) assertReleaseCommit(response.headers()[RELEASE_HEADER.toLowerCase()], expectedCommit);
       const final = new URL(page.url());
       ensure(final.origin === origin && final.pathname === path, 'Public page redirected away from its expected deployment path: ' + path);
-      ensure(response.headers()['referrer-policy'] === 'no-referrer', 'Missing no-referrer header: ' + path);
-      ensure(response.headers()['x-content-type-options'] === 'nosniff', 'Missing nosniff header: ' + path);
+      assertSecurityHeaders(response.headers(), { label: path, origin });
       if (path === '/engine') {
         await page.getByRole('button', {name:'Skip introduction',exact:true}).click();
         ensure(await page.getByRole('heading', {level:1}).textContent() === 'Small habits. A bigger picture.', 'Default Explorer is not the approved V2.');
@@ -257,6 +316,25 @@ try {
     }
     return { destinations: internalPaths.size };
   });
+  await check('public presets API security headers', async () => {
+    const narrativeResponse = await context.request.get(origin + '/api/presets?narrative=1', { maxRedirects: 0 });
+    ensure(narrativeResponse.status() === 200, 'Presets narrative API did not return HTTP 200.');
+    ensure(narrativeResponse.headers()['content-type']?.toLowerCase().includes('application/json'),
+      'Presets narrative API did not return JSON.');
+    assertSecurityHeaders(narrativeResponse.headers(), { label: '/api/presets?narrative=1', origin });
+    if (expectedCommit) assertReleaseCommit(narrativeResponse.headers()[RELEASE_HEADER.toLowerCase()], expectedCommit);
+
+    const presetsResponse = await context.request.get(origin + '/api/presets', { maxRedirects: 0 });
+    // Local builds without Sanity credentials may return HTTP 500 from the Sanity catch handler,
+    // while configured deployments return HTTP 200 (or HTTP 503 if upstream CMS is unavailable).
+    const allowedStatuses = target.suppliedOrigin ? [200, 503] : [200, 500, 503];
+    ensure(allowedStatuses.includes(presetsResponse.status()),
+      'Presets API returned unexpected status: HTTP ' + presetsResponse.status());
+    ensure(presetsResponse.headers()['content-type']?.toLowerCase().includes('application/json'),
+      'Presets API did not return JSON.');
+    assertSecurityHeaders(presetsResponse.headers(), { label: '/api/presets', origin });
+    return { narrativeStatus: narrativeResponse.status(), presetsStatus: presetsResponse.status() };
+  });
   await check('social image and hummingbird media', async () => {
     const image = await context.request.get(origin + '/opengraph-image', { maxRedirects: 0 });
     const imageBytes = await image.body();
@@ -329,4 +407,10 @@ try {
     try { await browser?.close(); }
     finally { server?.kill('SIGTERM'); }
   }
+  }
+}
+
+const isEntryPoint = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntryPoint) {
+  await runReleaseCheck();
 }

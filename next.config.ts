@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
         // separate nonce/static-rendering review; do not claim full XSS coverage.
         { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'" },
         { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+        { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ...releaseHeaders,
       ] },
       // The fallback contains the same PNG as /icon. Static hosts can infer an

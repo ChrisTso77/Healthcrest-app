@@ -6,10 +6,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CANONICAL_ORIGIN, RELEASE_HEADER, assertReleaseCommit, buildReleaseHeaders, releaseProvenance, releaseTarget } from './release-identity.mjs';
+import { assertSecurityHeaders } from './check-release.mjs';
 
 const sha = 'a'.repeat(40), other = 'b'.repeat(40);
 const production = () => ({ HEALTHCREST_RELEASE_ORIGIN: CANONICAL_ORIGIN, HEALTHCREST_EXPECTED_COMMIT: sha,
   HEALTHCREST_REQUIRE_MAIN: '1', GITHUB_SHA: sha, GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch' });
+const validSecurityHeaders = () => ({
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'",
+  'x-frame-options': 'SAMEORIGIN',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+});
 
 test('build headers snapshot the Vercel commit without retaining mutable runtime values', () => {
   const environment = { VERCEL_GIT_COMMIT_SHA: sha };
@@ -71,6 +80,36 @@ test('report provenance distinguishes the PR merge checkout from the PR head', (
   assert.match(provenance.checkoutScope, /not the pull-request head/);
   assert.equal(provenance.workflowRunUrl, 'https://github.com/ChrisTso77/Healthcrest-app/actions/runs/1234');
   assert.equal(releaseProvenance({ GITHUB_SERVER_URL: 'https://user:password@example.test', GITHUB_SHA: 'private-value' }).workflowRunUrl, null);
+});
+test('security headers pass on HTTPS and HTTP loopback origins when all policies are present', () => {
+  assert.doesNotThrow(() => assertSecurityHeaders(validSecurityHeaders(), { label: '/', origin: CANONICAL_ORIGIN }));
+  const localHeaders = validSecurityHeaders();
+  delete localHeaders['strict-transport-security'];
+  assert.doesNotThrow(() => assertSecurityHeaders(localHeaders, { label: '/', origin: 'http://127.0.0.1:3002' }));
+});
+for (const [name, mutate, pattern] of [
+  ['missing Content-Security-Policy', headers => { delete headers['content-security-policy']; }, /Content-Security-Policy/],
+  ['weakened Content-Security-Policy missing object-src', headers => { headers['content-security-policy'] = "base-uri 'self'; frame-ancestors 'self'; form-action 'self'"; }, /object-src 'none'/],
+  ['missing X-Frame-Options', headers => { delete headers['x-frame-options']; }, /X-Frame-Options/],
+  ['weakened X-Frame-Options', headers => { headers['x-frame-options'] = 'ALLOWALL'; }, /X-Frame-Options/],
+  ['missing Permissions-Policy', headers => { delete headers['permissions-policy']; }, /Permissions-Policy/],
+  ['weakened Permissions-Policy missing browsing-topics', headers => { headers['permissions-policy'] = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'; }, /browsing-topics=\(\)/],
+  ['missing Referrer-Policy', headers => { delete headers['referrer-policy']; }, /no-referrer/],
+  ['missing X-Content-Type-Options', headers => { delete headers['x-content-type-options']; }, /nosniff/],
+]) {
+  test('release security check fails on ' + name, () => {
+    const headers = validSecurityHeaders();
+    mutate(headers);
+    assert.throws(() => assertSecurityHeaders(headers, { label: '/privacy', origin: 'http://127.0.0.1:3002' }), pattern);
+  });
+}
+test('release security check requires strong Strict-Transport-Security on HTTPS origins', () => {
+  const missingHsts = validSecurityHeaders();
+  delete missingHsts['strict-transport-security'];
+  assert.throws(() => assertSecurityHeaders(missingHsts, { label: '/', origin: CANONICAL_ORIGIN }), /Strict-Transport-Security/);
+
+  const weakHsts = { ...validSecurityHeaders(), 'strict-transport-security': 'max-age=60' };
+  assert.throws(() => assertSecurityHeaders(weakHsts, { label: '/', origin: CANONICAL_ORIGIN }), /31536000/);
 });
 test('configuration failure retains a failed report before any browser or network access', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'healthcrest-release-failure-'));
