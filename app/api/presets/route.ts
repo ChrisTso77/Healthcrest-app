@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@sanity/client';
 import { REVIEWED_NARRATIVE } from '@/lib/presets/reviewedContent';
-import { normalizePillar, normalizeSanityPresets } from '@/lib/presets/normalize';
+import {
+  MAX_PRESETS,
+  normalizePillar,
+  normalizeSanityPresets,
+} from '@/lib/presets/normalize';
 
 /**
  * NEXT.JS APP ROUTER API ROUTE (v3)
@@ -11,13 +15,70 @@ import { normalizePillar, normalizeSanityPresets } from '@/lib/presets/normalize
  * and formats them for consumption by PillarsStateMachine.tsx, HealthEngineHUD.tsx, and page.tsx
  */
 
-// Initialize Sanity Client
-const sanityClient = createClient({
-  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || 'your_project_id',
-  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
-  apiVersion: '2024-01-01',
-  useCdn: process.env.NODE_ENV === 'production',
-});
+const SANITY_PROJECT_ID_PATTERN = /^[a-z0-9-]+$/;
+const SANITY_DATASET_PATTERN = /^[a-z0-9_-]{1,64}$/;
+const SLUG_PATTERN = /^[a-z0-9-]{1,80}$/;
+const MAX_ID_LENGTH = 128;
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+} as const;
+
+const PRESETS_FETCH_OPTIONS = {
+  next: {
+    revalidate: 300,
+    tags: ['presets'],
+  },
+};
+
+const STORYBOARD_FETCH_OPTIONS = {
+  next: {
+    revalidate: 300,
+    tags: ['storyboard-scenes'],
+  },
+};
+
+const VISUAL_PROP_BOUNDS = {
+  emissiveIntensity: { min: 0, max: 5 },
+  wobbleSpeed: { min: 0, max: 10 },
+  wobbleFactor: { min: 0, max: 2 },
+  particleDensity: { min: 0, max: 1000 },
+} as const;
+
+type SanityClient = ReturnType<typeof createClient>;
+
+let cachedSanityClient: SanityClient | null = null;
+let cachedSanityClientKey: string | null = null;
+
+function getSanityClient(): SanityClient | null {
+  const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID;
+  const rawDataset = process.env.NEXT_PUBLIC_SANITY_DATASET;
+  const dataset =
+    rawDataset === undefined || rawDataset === '' ? 'production' : rawDataset;
+
+  if (
+    typeof projectId !== 'string' ||
+    projectId.length > 64 ||
+    !SANITY_PROJECT_ID_PATTERN.test(projectId) ||
+    !SANITY_DATASET_PATTERN.test(dataset)
+  ) {
+    return null;
+  }
+
+  const key = `${projectId}:${dataset}:${process.env.NODE_ENV ?? ''}`;
+  if (cachedSanityClient && cachedSanityClientKey === key) {
+    return cachedSanityClient;
+  }
+
+  cachedSanityClient = createClient({
+    projectId,
+    dataset,
+    apiVersion: '2024-01-01',
+    useCdn: process.env.NODE_ENV === 'production',
+  });
+  cachedSanityClientKey = key;
+  return cachedSanityClient;
+}
 
 // GROQ Query to fetch all scenario presets with linked pillar & evidence details
 const ALL_PRESETS_QUERY = `
@@ -82,22 +143,49 @@ const STORYBOARD_SCENES_QUERY = `
   }
 `;
 
-// GROQ Query to fetch Global Narrative singleton document
 type StoryboardScene = {
   sceneNumber?: number;
   [key: string]: unknown;
 };
 
+function publicJson(body: unknown) {
+  return NextResponse.json(body, { headers: PUBLIC_CACHE_HEADERS });
+}
+
+function boundedNonEmptyString(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string' || value.length > maxLength) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 function reviewedVisualProps(raw: unknown): Record<string, string | number> | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const props = raw as Record<string, unknown>;
   const result: Record<string, string | number> = {};
-  if (typeof props.coreColor === 'string' && /^#[0-9a-f]{6}$/i.test(props.coreColor)) result.coreColor = props.coreColor;
-  for (const key of ['emissiveIntensity', 'wobbleSpeed', 'wobbleFactor', 'particleDensity']) {
-    if (typeof props[key] === 'number' && Number.isFinite(props[key])) result[key] = props[key];
+  if (typeof props.coreColor === 'string' && /^#[0-9a-f]{6}$/i.test(props.coreColor)) {
+    result.coreColor = props.coreColor;
+  }
+  for (const [key, bounds] of Object.entries(VISUAL_PROP_BOUNDS)) {
+    const value = props[key];
+    if (
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value >= bounds.min &&
+      value <= bounds.max
+    ) {
+      result[key] = value;
+    }
   }
   return result;
+}
+
+async function fetchNormalizedPresets(client: SanityClient) {
+  const rawPresets = await client.fetch<unknown[]>(
+    ALL_PRESETS_QUERY,
+    {},
+    PRESETS_FETCH_OPTIONS
+  );
+  return normalizeSanityPresets(rawPresets);
 }
 
 export async function GET(request: NextRequest) {
@@ -105,103 +193,160 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const slug = searchParams.get('slug');
     const scene = searchParams.get('scene');
-    const narrative = searchParams.get('narrative') || searchParams.get('type') === 'narrative';
+    const narrativeParam = searchParams.get('narrative');
+    const narrative =
+      narrativeParam === '1' ||
+      narrativeParam === 'true' ||
+      searchParams.get('type') === 'narrative';
 
     // If query requests global narrative content
     if (narrative) {
-      return NextResponse.json({ success: true, data: REVIEWED_NARRATIVE });
+      return publicJson({ success: true, data: REVIEWED_NARRATIVE });
     }
 
     // If query requests a specific scene (e.g. ?scene=5)
-    if (scene) {
+    if (scene !== null) {
       const sceneNum = Number(scene);
       if (!/^[1-9]\d*$/.test(scene) || !Number.isSafeInteger(sceneNum)) {
         return NextResponse.json({ error: 'Scene must be a positive integer' }, { status: 400 });
       }
-      const scenes = await sanityClient.fetch<StoryboardScene[]>(
+
+      const sanityClient = getSanityClient();
+      if (!sanityClient) {
+        return NextResponse.json(
+          { error: 'Scenario presets service is unavailable' },
+          { status: 503 }
+        );
+      }
+
+      const rawScenes = await sanityClient.fetch<StoryboardScene[]>(
         STORYBOARD_SCENES_QUERY,
         {},
-        {
-          next: {
-            revalidate: 300,
-            tags: ['storyboard-scenes'],
-          },
-        }
+        STORYBOARD_FETCH_OPTIONS
       );
-
-      const targetScene = scenes.find((s) => s.sceneNumber === sceneNum);
+      const scenes = Array.isArray(rawScenes) ? rawScenes : [];
+      const targetScene = scenes.find(
+        (s) => typeof s === 'object' && s !== null && s.sceneNumber === sceneNum
+      );
 
       if (!targetScene) {
         return NextResponse.json(
-          { error: `Storyboard scene number '${scene}' not found` },
+          { error: 'Storyboard scene not found' },
           { status: 404 }
         );
       }
 
-      const rawPillar = typeof targetScene.associatedPillar === 'object' && targetScene.associatedPillar !== null
-        ? targetScene.associatedPillar as Record<string, unknown> : {};
+      const sceneId = boundedNonEmptyString(targetScene._id, MAX_ID_LENGTH);
+      if (!sceneId) {
+        return NextResponse.json(
+          { error: 'Storyboard scene not found' },
+          { status: 404 }
+        );
+      }
+
+      const rawPillar =
+        typeof targetScene.associatedPillar === 'object' &&
+        targetScene.associatedPillar !== null &&
+        !Array.isArray(targetScene.associatedPillar)
+          ? (targetScene.associatedPillar as Record<string, unknown>)
+          : {};
       const pillarTitle = normalizePillar(rawPillar.title ?? rawPillar.slug);
-      const rawScenePresets: unknown[] = Array.isArray(targetScene.presets) ? targetScene.presets : [];
+      const pillarId = boundedNonEmptyString(rawPillar._id, MAX_ID_LENGTH);
+      const rawScenePresets: unknown[] = Array.isArray(targetScene.presets)
+        ? targetScene.presets.slice(0, MAX_PRESETS)
+        : [];
       const reviewed = normalizeSanityPresets(
-        rawScenePresets.map(preset =>
-          typeof preset === 'object' && preset !== null
+        rawScenePresets.map((preset) =>
+          typeof preset === 'object' && preset !== null && !Array.isArray(preset)
             ? { ...preset, pillar: targetScene.associatedPillar }
-            : preset)
+            : preset
+        )
       );
-      return NextResponse.json({ success: true, data: {
-        _id: targetScene._id,
-        sceneNumber: targetScene.sceneNumber,
-        associatedPillar: pillarTitle ? { _id: rawPillar._id, title: pillarTitle, slug: pillarTitle.toLowerCase() } : null,
-        title: 'Illustrative storyboard',
-        visualMetaphor: 'Selected example settings, not a measurement or prediction of health.',
-        presets: reviewed.map(preset => {
-          const original = rawScenePresets.find(raw =>
-            typeof raw === 'object' && raw !== null && '_id' in raw && raw._id === preset.id);
-          const visualProps = typeof original === 'object' && original !== null && 'visualProps' in original
-            ? reviewedVisualProps(original.visualProps) : undefined;
-          return {
-            ...preset,
-            // Preserve the storyboard API aliases used by earlier consumers.
-            _id: preset.id,
-            healthStatus: preset.status,
-            visualProps,
-            narrativeOverlay: { headline: preset.headline, body: preset.education?.limitations, outcomes: preset.outcomes },
-          };
-        }),
-      } });
+
+      return publicJson({
+        success: true,
+        data: {
+          _id: sceneId,
+          sceneNumber: targetScene.sceneNumber,
+          associatedPillar:
+            pillarTitle && pillarId
+              ? { _id: pillarId, title: pillarTitle, slug: pillarTitle.toLowerCase() }
+              : null,
+          title: 'Illustrative storyboard',
+          visualMetaphor: 'Selected example settings, not a measurement or prediction of health.',
+          presets: reviewed.map((preset) => {
+            const original = rawScenePresets.find(
+              (raw) =>
+                typeof raw === 'object' &&
+                raw !== null &&
+                '_id' in raw &&
+                raw._id === preset.id
+            );
+            const visualProps =
+              typeof original === 'object' &&
+              original !== null &&
+              'visualProps' in original
+                ? reviewedVisualProps(original.visualProps)
+                : undefined;
+            return {
+              ...preset,
+              // Preserve the storyboard API aliases used by earlier consumers.
+              _id: preset.id,
+              healthStatus: preset.status,
+              visualProps,
+              narrativeOverlay: {
+                headline: preset.headline,
+                body: preset.education?.limitations,
+                outcomes: preset.outcomes,
+              },
+            };
+          }),
+        },
+      });
     }
 
     // If query requests a specific preset by slug
-    if (slug) {
-      const rawPresets = await sanityClient.fetch<unknown[]>(ALL_PRESETS_QUERY);
-      const presets = normalizeSanityPresets(rawPresets);
+    if (slug !== null) {
+      if (!SLUG_PATTERN.test(slug)) {
+        return NextResponse.json(
+          { error: 'Invalid preset slug' },
+          { status: 400 }
+        );
+      }
+
+      const sanityClient = getSanityClient();
+      if (!sanityClient) {
+        return NextResponse.json(
+          { error: 'Scenario presets service is unavailable' },
+          { status: 503 }
+        );
+      }
+
+      const presets = await fetchNormalizedPresets(sanityClient);
       const preset = presets.find((p) => p.slug === slug);
 
       if (!preset) {
         return NextResponse.json(
-          { error: `Scenario preset with slug '${slug}' not found` },
+          { error: 'Scenario preset not found' },
           { status: 404 }
         );
       }
 
-      return NextResponse.json({ success: true, data: preset });
+      return publicJson({ success: true, data: preset });
     }
 
     // Default: Fetch all scenario presets
-    const rawPresets = await sanityClient.fetch<unknown[]>(
-      ALL_PRESETS_QUERY,
-      {},
-      {
-        next: {
-          revalidate: 300,
-          tags: ['presets'],
-        },
-      }
-    );
+    const sanityClient = getSanityClient();
+    if (!sanityClient) {
+      return NextResponse.json(
+        { error: 'Scenario presets service is unavailable' },
+        { status: 503 }
+      );
+    }
 
-    const presets = normalizeSanityPresets(rawPresets);
+    const presets = await fetchNormalizedPresets(sanityClient);
 
-    return NextResponse.json({
+    return publicJson({
       success: true,
       count: presets.length,
       data: presets,

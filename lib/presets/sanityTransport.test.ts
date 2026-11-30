@@ -65,4 +65,35 @@ describe('real Sanity SDK transport contract', () => {
     await rejected;
     expect(transportSignal?.aborted).toBe(true);
   });
+
+  test('filters out-of-range parameters and unknown camera shots returned through the real SDK transport', async () => {
+    const valid = {
+      ...seed.scenarioPresets[0],
+      slug: seed.scenarioPresets[0].slug.current,
+      pillar: { title: 'Systems' },
+    };
+    const outOfRange = {
+      ...valid,
+      _id: 'preset-out-of-range',
+      parameters: { ...valid.parameters, sleepDuration: 99 },
+    };
+    const badCamera = {
+      ...valid,
+      _id: 'preset-bad-camera',
+      cameraShot: 'shot-unlisted',
+    };
+    const transport = vi.fn(async () =>
+      Response.json({ result: [valid, outOfRange, badCamera] })
+    );
+    vi.stubGlobal('fetch', transport);
+
+    const result = await client().fetch<unknown[]>(
+      '*[_type == "scenarioPreset"]',
+      {},
+      { next: { revalidate: 300, tags: ['presets'] } }
+    );
+    const reviewed = normalizeSanityPresets(result);
+    expect(reviewed).toHaveLength(1);
+    expect(reviewed[0].id).toBe(valid._id);
+  });
 });
