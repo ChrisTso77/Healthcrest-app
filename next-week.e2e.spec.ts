@@ -26,7 +26,7 @@ async function review(page: Page, text = 'Try one paragraph.', date = '2026-11-0
   await page.getByRole('button', { name: 'Review new week', exact: true }).click();
 }
 
-test('a backed-up week can be recovered after explicit replacement and saving a new week', async ({ page }) => {
+test('a backed-up week can be recovered after explicit replacement and exporting a new week', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await action(page).fill('Read one page.');
   await page.getByLabel('When will I try it?', { exact: false }).fill('After brushing my teeth.');
@@ -38,8 +38,6 @@ test('a backed-up week can be recovered after explicit replacement and saving a 
   await page.getByLabel('Day 1: a note', { exact: false }).fill('One paragraph fitted — ゆっくり');
   await page.getByLabel('What did this week teach me?', { exact: false }).fill('A shorter action fitted.');
   await page.getByLabel('An action I might try next', { exact: false }).fill('Try one paragraph.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const oldSaved = await page.evaluate(key => localStorage.getItem(key), KEY);
   await prepare(page).click();
   await expect(newAction(page)).toBeFocused();
   await expect(newAction(page)).toHaveValue('Try one paragraph.');
@@ -48,11 +46,11 @@ test('a backed-up week can be recovered after explicit replacement and saving a 
   await page.getByLabel('New week start date', { exact: false }).fill('2026-11-04');
   const bytes = await backup(page, 'Download backup of current plans');
   const oldRecord = JSON.parse(bytes.toString('utf8'));
-  expect(oldRecord).toEqual(JSON.parse(oldSaved!));
+  expect(oldRecord.drafts.Sleep.action).toBe('Read one page.');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await page.getByRole('button', { name: 'Review new week', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Replace this week’s page record?', exact: true })).toBeFocused();
   await expect(page.getByLabel('Action for this week', { exact: true })).toContainText('Read one page.');
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(oldSaved);
   await confirmation(page).getByRole('button', { name: 'Replace with this new week', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your seven-day habit plan', exact: true })).toBeFocused();
   await expect(action(page)).toHaveValue('Try one paragraph.');
@@ -63,32 +61,32 @@ test('a backed-up week can be recovered after explicit replacement and saving a 
   await expect(page.getByLabel('Day 1: what happened?', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('What did this week teach me?', { exact: false })).toHaveValue('');
   await expect(page.getByLabel('An action I might try next', { exact: false })).toHaveValue('');
-  const changed = JSON.parse((await backup(page, 'Download all-pillar backup')).toString('utf8'));
+  const newBytes = await backup(page, 'Export week and all drafts (JSON)');
+  const changed = JSON.parse(newBytes.toString('utf8'));
   expect(changed.drafts.Nutrition).toEqual(oldRecord.drafts.Nutrition);
   expect(changed.drafts.Fitness).toEqual(oldRecord.drafts.Fitness);
   expect(changed.drafts.Stress).toEqual(oldRecord.drafts.Stress);
   expect(changed.drafts.Sleep.week.startDate).toBe('2026-11-04');
   expect(changed.drafts.Sleep.week.days).toEqual(Array.from({ length: 7 }, () => ({ choice: '', note: '' })));
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(oldSaved);
-  await page.getByRole('button', { name: 'Save week and all drafts', exact: true }).click();
-  const newSaved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await page.reload();
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({ name: 'new-week.json', mimeType: 'application/json', buffer: newBytes });
+  await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(action(page)).toHaveValue('Try one paragraph.');
   await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({ name: 'old-week.json', mimeType: 'application/json', buffer: bytes });
   await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(action(page)).toHaveValue('Read one page.');
   await page.locator('#seven-day-plan summary').first().click();
   await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('One paragraph fitted — ゆっくり');
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(newSaved);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
 });
 
-test('cancelling either stage and returning to editing preserves current plans and saved data', async ({ page }) => {
+test('cancelling either stage and returning to editing preserves current plans and any legacy data', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await action(page).fill('Keep the original action.');
   await start(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  const saved = (await backup(page, 'Download all-pillar backup')).toString('utf8');
+  await page.evaluate(({ key, saved }) => localStorage.setItem(key, saved), { key: KEY, saved });
   await prepare(page).click();
   await newAction(page).fill('A pending change.');
   await page.getByRole('button', { name: 'Cancel new week preparation', exact: true }).click();
@@ -162,8 +160,6 @@ test('failed backup and blocked storage keep the old week editable and send no p
   await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('PRIVATE-OLD-WEEK-NOTE');
   await review(page);
   await page.getByRole('button', { name: 'Cancel new week preparation', exact: true }).click();
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
   await expect(action(page)).toHaveValue('Keep the current chosen action.');
   expect(outbound).toEqual([]);
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
@@ -172,11 +168,11 @@ test('failed backup and blocked storage keep the old week editable and send no p
 test('restoring, importing or changing pillars removes stale replacement preparations', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await start(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
   const bytes = await backup(page, 'Download all-pillar backup');
+  await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw: bytes.toString('utf8') });
   await prepare(page).click();
   await review(page, 'Stale restore proposal.');
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await expect(newAction(page)).toHaveCount(0);
   await expect(confirmation(page)).toHaveCount(0);
   await expect(prepare(page)).toBeVisible();
@@ -213,6 +209,6 @@ for (const width of [320, 1440]) {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Your seven-day habit plan', exact: true })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Clear current week', exact: true })).toHaveCount(0);
-    await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+    await expect(page.locator('.hc-plan-unsaved')).toContainText('You have unexported page edits.');
   });
 }

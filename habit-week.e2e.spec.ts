@@ -70,7 +70,18 @@ test('starting, checking in and reviewing never saves or sends planner data auto
   await expect(page.getByRole('button', { name: 'Start seven-day plan', exact: true })).toBeVisible();
 });
 
-test('explicit saving restores check-ins and review across pillars and removes only the saved copy', async ({ page }) => {
+async function backupDownload(page: Page) {
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+  const download = await waiting;
+  const stream = await download.createReadStream();
+  if (!stream) throw new Error('Backup stream unavailable');
+  const chunks: Buffer[] = [];
+  for await (const part of stream) chunks.push(Buffer.from(part));
+  return Buffer.concat(chunks);
+}
+
+test('explicit JSON export and import restores check-ins and review across pillars without writing to localStorage', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await page.evaluate(() => localStorage.setItem('unrelated-preference', 'keep'));
   await startWeek(page);
@@ -85,10 +96,14 @@ test('explicit saving restores check-ins and review across pillars and removes o
   await openDay(page, 7);
   await page.getByLabel('Day 7: what happened?', { exact: true }).selectOption('not-tried');
   await page.getByLabel('Day 7: a note', { exact: false }).fill('A different day suited me.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
+  const exported = await backupDownload(page);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Start seven-day plan', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({
+    name: 'week-backup.json', mimeType: 'application/json', buffer: exported,
+  });
+  await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(pillars.getByRole('button', { name: 'Food', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await openDay(page, 7);
   await expect(page.getByLabel('Day 7: a note', { exact: false })).toHaveValue('A different day suited me.');
@@ -96,28 +111,29 @@ test('explicit saving restores check-ins and review across pillars and removes o
   await openDay(page, 1);
   await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('Reading helped — ゆっくり');
   await expect(page.getByLabel('What did this week teach me?', { exact: false })).toHaveValue('A quieter room helped.');
-  await page.getByRole('button', { name: 'Remove saved plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Remove saved copy', exact: true }).click();
-  await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('Reading helped — ゆっくり');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('unrelated-preference'))).toBe('keep');
 });
 
-test('version 2 drafts keep their reflection notes and upgrade only on explicit save', async ({ page }) => {
+test('version 2 legacy drafts keep their reflection notes read-only and export in version 3 JSON', async ({ page }) => {
   await page.goto('/next-step');
   const legacy = { version: 2, selected: 'Sleep', drafts: Object.fromEntries(['Fitness', 'Nutrition', 'Sleep', 'Stress'].map(pillar =>
     [pillar, { action: 'Earlier ' + pillar + ' action.', cue: 'After lunch.', support: 'Keep it small.', reflection: 'Earlier ' + pillar + ' reflection.' }])) };
   const raw = JSON.stringify(legacy);
   await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw });
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await expect(page.getByLabel('One manageable action', { exact: true })).toHaveValue('Earlier Sleep action.');
   await expect(page.getByLabel('What did I learn?', { exact: false })).toHaveValue('Earlier Sleep reflection.');
   await startWeek(page);
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).version, KEY)).toBe(3);
+  const exported = await backupDownload(page);
+  expect(JSON.parse(exported.toString('utf8')).version).toBe(3);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
   await page.reload();
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({
+    name: 'v3-migrated.json', mimeType: 'application/json', buffer: exported,
+  });
+  await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(page.locator('#seven-day-plan details')).toHaveCount(7);
   await expect(page.getByLabel('What did I learn?', { exact: false })).toHaveValue('Earlier Sleep reflection.');
 });
@@ -128,8 +144,8 @@ test('review adjustments are explicit and clearing a week requires confirmation'
   await page.getByLabel('What did I learn?', { exact: false }).fill('Keep these extra notes.');
   await startWeek(page);
   await page.getByLabel('An action I might try next', { exact: false }).fill('A smaller action for next week.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  const exported = (await backupDownload(page)).toString('utf8');
+  await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw: exported });
   await page.getByRole('button', { name: 'Use this action in my draft', exact: true }).click();
   await expect(page.getByLabel('One manageable action', { exact: true })).toBeFocused();
   await expect(page.getByLabel('One manageable action', { exact: true })).toHaveValue('A smaller action for next week.');
@@ -144,7 +160,7 @@ test('review adjustments are explicit and clearing a week requires confirmation'
   await expect(page.getByRole('button', { name: 'Start seven-day plan', exact: true })).toBeFocused();
   await expect(page.getByLabel('One manageable action', { exact: true })).toHaveValue('A smaller action for next week.');
   await expect(page.getByLabel('What did I learn?', { exact: false })).toHaveValue('Keep these extra notes.');
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(saved);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(exported);
   await startWeek(page, '2026-11-04');
   await expect(page.getByLabel('Action for this week', { exact: true })).toContainText('A smaller action for next week.');
   await expect(page.locator('#seven-day-plan')).toContainText('0 of 7 days have a check-in.');
@@ -174,12 +190,11 @@ test('download keeps the weekly snapshot and selected pillar even with an empty 
   expect(text).not.toContain('FOOD-PRIVATE-ACTION');
 });
 
-test('a damaged stored week never replaces current edits', async ({ page }) => {
+test('a damaged legacy stored week never replaces current edits', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await page.getByLabel('One manageable action', { exact: true }).fill('Keep this current action.');
   await startWeek(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const raw = await page.evaluate(key => localStorage.getItem(key)!, KEY);
+  const raw = (await backupDownload(page)).toString('utf8');
   for (const corruption of ['date', 'choice', 'days', 'note']) {
     const data = JSON.parse(raw);
     if (corruption === 'date') data.drafts.Sleep.week.startDate = '2026-02-30';
@@ -187,14 +202,14 @@ test('a damaged stored week never replaces current edits', async ({ page }) => {
     if (corruption === 'days') data.drafts.Sleep.week.days.pop();
     if (corruption === 'note') data.drafts.Sleep.week.days[0].note = 'x'.repeat(181);
     await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw: JSON.stringify(data) });
-    await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('No compatible saved draft was found.');
+    await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('No compatible legacy saved copy was found');
     await expect(page.getByLabel('One manageable action', { exact: true })).toHaveValue('Keep this current action.');
     await expect(page.locator('#seven-day-plan details')).toHaveCount(7);
   }
 });
 
-test('a week can be edited and downloaded when browser saving is blocked', async ({ page }) => {
+test('a week can be edited and downloaded when browser storage is blocked', async ({ page }) => {
   await page.addInitScript(() => {
     for (const method of ['getItem', 'setItem', 'removeItem']) Object.defineProperty(Storage.prototype, method, {
       value: () => { throw new DOMException('Blocked', 'SecurityError'); },
@@ -204,8 +219,8 @@ test('a week can be edited and downloaded when browser saving is blocked', async
   await startWeek(page);
   await openDay(page, 1);
   await page.getByLabel('Day 1: a note', { exact: false }).fill('Keep this note in the download.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
+  const exported = JSON.parse((await backupDownload(page)).toString('utf8'));
+  expect(exported.drafts.Sleep.week.days[0].note).toBe('Keep this note in the download.');
   expect(await textDownload(page)).toContain('Keep this note in the download.');
 });
 

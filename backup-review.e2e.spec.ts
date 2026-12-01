@@ -15,7 +15,7 @@ function fixture(): SavedHabitDraft {
 async function restore(page: Page, data = fixture()) {
   const raw = JSON.stringify(data);
   await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw });
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy saved copy', exact: true }).click();
   return raw;
 }
 async function choose(page: Page, data: unknown, name = 'review.json') {
@@ -40,7 +40,7 @@ test('comparison follows page edits and restore while a candidate stays open wit
   await expect(page.locator('.hc-backup-change-count')).toHaveText('1 of 4 pillar drafts differ from this page.');
   await expect(card(page, 'Sleep')).toContainText('Extra reflection notes');
   await expect(comparison(page)).not.toContainText('PRIVATE-UNSAVED-REFLECTION');
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await page.getByRole('button', { name: 'Replace edits and restore', exact: true }).click();
   await expect(page.locator('.hc-backup-change-count')).toHaveText('0 of 4 pillar drafts differ from this page.');
   await expect(card(page, 'Sleep')).toContainText('Matches the current page draft and week.');
@@ -73,10 +73,16 @@ test('equal-count note changes are identified and applied only on explicit repla
   await page.locator('#seven-day-plan summary').first().click();
   await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('PRIVATE-BACKUP-NOTE');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), KEY);
-  expect(saved.version).toBe(3);
-  expect(saved.drafts.Sleep.week.days[0].note).toBe('PRIVATE-BACKUP-NOTE');
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+  const stream = await (await waiting).createReadStream();
+  if (!stream) throw new Error('Backup stream unavailable');
+  const parts: Buffer[] = [];
+  for await (const part of stream) parts.push(Buffer.from(part));
+  const exported = JSON.parse(Buffer.concat(parts).toString('utf8'));
+  expect(exported.version).toBe(3);
+  expect(exported.drafts.Sleep.week.days[0].note).toBe('PRIVATE-BACKUP-NOTE');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
 });
 
 test('comparison distinguishes added and removed weeks and refreshes for legacy or invalid files', async ({ page }) => {
@@ -124,7 +130,7 @@ test('backup comparison renders actions literally and sends no private data whil
   await comparison(page).locator('summary').click();
   await expect(card(page, 'Stress & support')).toContainText(incoming.drafts.Stress.action);
   await expect(page.locator('#backup-action')).toHaveCount(0);
-  await expect(comparison(page)).toContainText('does not check the separately saved browser copy');
+  await expect(comparison(page)).toContainText('does not check any legacy browser copy');
   await expect(comparison(page)).toContainText('or tell which copy is newer');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(raw);
   expect(urls.join('\n')).not.toContain('PRIVATE-');

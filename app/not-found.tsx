@@ -24,7 +24,7 @@ export default function NotFound() {
           <Link href="/next-step#return-to-plan" prefetch={false} className="hc-text-link">Return to my habit plan</Link>
           <Link href="/" prefetch={false} className="hc-text-link">Go to the homepage</Link>
         </nav>
-        <p>Saved a plan on this device? Open the planner and choose Restore my plan to bring back its saved copy.</p>
+        <p>Have a Healthcrest JSON backup (or an earlier legacy browser copy)? Open the planner to import your backup or restore a legacy saved copy into page memory.</p>
         <p>To report a broken link, <Link href="/contact" prefetch={false}>contact Healthcrest</Link>.</p>
       </main>
       <SiteFooter />

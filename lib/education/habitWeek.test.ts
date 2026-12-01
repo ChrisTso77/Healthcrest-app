@@ -56,6 +56,18 @@ describe('stored week trust boundary', () => {
       expect(parseHabitWeek({ ...week, days: [day, ...week.days.slice(1)] })).toBeNull();
     }
   });
+  test('rejects NUL, control and BiDi override characters in week creation and parsing', () => {
+    for (const bad of ['a\u0000b', 'a\u0001b', 'a\u007fb', 'a\u202eb', 'a\u2066b\u2069']) {
+      expect(() => createHabitWeek('2026-10-28', { ...action, action: bad })).toThrow();
+      expect(() => createHabitWeek('2026-10-28', { ...action, cue: bad })).toThrow();
+      expect(() => createHabitWeek('2026-10-28', { ...action, support: bad })).toThrow();
+      expect(parseHabitWeek({ ...valid(), review: bad })).toBeNull();
+      expect(parseHabitWeek({ ...valid(), nextAction: bad })).toBeNull();
+      const withBadNote = valid();
+      withBadNote.days[0].note = bad;
+      expect(parseHabitWeek(withBadNote)).toBeNull();
+    }
+  });
   test('exports all seven dated check-ins, the original action and weekly review', () => {
     const week = valid();
     week.days[0] = { choice: 'adapted', note: 'A smaller version helped.' };

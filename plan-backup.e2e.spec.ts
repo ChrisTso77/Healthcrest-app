@@ -51,7 +51,7 @@ test('backup round-trips unsaved drafts and weeks into a separate browser profil
   const original = JSON.parse(bytes.toString('utf8'));
   expect(original.selected).toBe('Sleep');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
-  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+  await expect(page.locator('.hc-plan-unsaved')).toContainText('Plans stay in page memory only.');
 
   const context = await browser.newContext({ baseURL });
   const other = await context.newPage();
@@ -69,19 +69,20 @@ test('backup round-trips unsaved drafts and weeks into a separate browser profil
   await expect(other.getByLabel('Day 2: a note', { exact: false })).toHaveValue('One paragraph fitted.');
   await picker(other).getByRole('button', { name: 'Food', exact: true }).click();
   await expect(other.getByLabel('One manageable action', { exact: true })).toHaveValue('Add beans to one meal.');
-  await other.getByRole('button', { name: 'Save on this device', exact: true }).click();
+  const reexported = await download(other);
   await other.reload();
-  await other.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await choose(other, reexported.toString('utf8'));
+  await other.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(other.getByLabel('One manageable action', { exact: true })).toHaveValue('Add beans to one meal.');
+  expect(await other.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await context.close();
 });
 
-test('checking then cancelling a backup preserves current edits and the saved browser copy', async ({ page }) => {
+test('checking then cancelling a backup preserves current edits and any legacy browser copy', async ({ page }) => {
   await page.goto('/next-step');
+  const saved = JSON.stringify(fixture());
+  await page.evaluate(({ key, saved }) => localStorage.setItem(key, saved), { key: KEY, saved });
   const action = page.getByLabel('One manageable action', { exact: true });
-  await action.fill('My saved original.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   await action.fill('My unsaved edit.');
   await choose(page, fixture());
   await expect(action).toHaveValue('My unsaved edit.');
@@ -148,8 +149,6 @@ test('unreadable files leave edits intact and transfer still works when browser 
   await choose(page, fixture());
   await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(page.getByLabel('One manageable action', { exact: true })).toHaveValue('Backup Sleep action.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
   expect(JSON.parse((await download(page)).toString('utf8')).drafts.Sleep.action).toBe('Backup Sleep action.');
 });
 
@@ -212,6 +211,6 @@ for (const width of [320, 1440]) {
     await page.keyboard.press('Enter');
     await expect(page.locator('#seven-day-plan')).toBeFocused();
     await expect(page.getByRole('button', { name: 'Clear current week', exact: true })).toHaveCount(0);
-    await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+    await expect(page.locator('.hc-plan-unsaved')).toContainText('Plans stay in page memory only.');
   });
 }

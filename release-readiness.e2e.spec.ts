@@ -26,7 +26,7 @@ for (const width of [320, 1350]) {
   });
 }
 
-test('blocked saved-plan removal preserves the copy and explicit save cancels removal', async ({ page }, testInfo) => {
+test('blocked legacy removal preserves the copy and explicit export cancels removal', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await checkSavedPlanRemoval(page, testInfo, true, true);
 });
@@ -119,7 +119,7 @@ test('recovery to the planner keeps saved drafts manual and intact', async ({ pa
   const action = page.getByRole('textbox', { name: 'One manageable action', exact: true });
   await expect(action).not.toHaveValue('Saved Fitness action.');
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy saved copy', exact: true }).click();
   await expect(action).toHaveValue('Saved Fitness action.');
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
 });

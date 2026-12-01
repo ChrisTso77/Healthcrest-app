@@ -128,7 +128,7 @@ test('multiword learning search opens source context and a chosen editable idea'
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-test('weekly notes survive only explicit saving and restoring on a narrow layout', async ({ page }) => {
+test('weekly notes round-trip via explicit JSON export and import on a narrow layout without localStorage writes', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/next-step?pillar=sleep');
   await page.getByLabel('One manageable action', { exact: true }).fill('Read a paragraph.');
@@ -137,18 +137,23 @@ test('weekly notes survive only explicit saving and restoring on a narrow layout
   await page.getByLabel('Day 1: what happened?', { exact: true }).selectOption('adapted');
   await page.getByLabel('Day 1: a note', { exact: false }).fill('A shorter version — ゆっくり');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
-  await page.getByRole('button', { name: 'Save week and all drafts', exact: true }).click();
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export week and all drafts (JSON)', exact: true }).click();
+  const exported = await downloadText(await waiting);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   await page.reload();
   await expect(page.locator('.hc-week-days')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({
+    name: 'weekly-compat.json', mimeType: 'application/json', buffer: Buffer.from(exported),
+  });
+  await page.getByRole('button', { name: 'Replace page drafts with backup', exact: true }).click();
   await expect(page.locator('#seven-day-plan')).toBeFocused();
   await page.locator('#seven-day-plan summary').first().click();
   await expect(page.getByLabel('Day 1: what happened?', { exact: true })).toHaveValue('adapted');
   await expect(page.getByLabel('Day 1: a note', { exact: false })).toHaveValue('A shorter version — ゆっくり');
   await page.getByLabel('Day 1: a note', { exact: false }).fill('A page-only edit.');
-  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
-  const raw = await page.evaluate(key => localStorage.getItem(key), KEY);
-  expect(JSON.parse(raw!).drafts.Sleep.week.days[0].note).toBe('A shorter version — ゆっくり');
+  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have unexported page edits.');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
   const layout = await page.evaluate(() => ({ viewport: innerWidth, documentWidth: document.documentElement.scrollWidth }));
   expect(layout.documentWidth, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport);
   const summary = page.getByRole('region', { name: 'Your week at a glance', exact: true });
@@ -159,10 +164,8 @@ test('weekly notes survive only explicit saving and restoring on a narrow layout
   await expect(page.getByLabel('Day 7: what happened?', { exact: true })).toHaveValue('rest');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-test('backup review, import and blob download preserve the manual save boundary', async ({ page }) => {
+test('backup review, import and blob download preserve the zero-storage boundary', async ({ page }) => {
   await page.goto('/next-step');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   const incoming = backup();
   await page.getByLabel('Choose a Healthcrest backup', { exact: true }).setInputFiles({
     name: 'compatibility.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(incoming)),
@@ -178,7 +181,7 @@ test('backup review, import and blob download preserve the manual save boundary'
   const file = await downloading;
   expect(file.suggestedFilename()).toBe('healthcrest-plan-backup.json');
   expect(JSON.parse(await downloadText(file))).toEqual(incoming);
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(saved);
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
 });
 test('generic calendar files download with storage blocked and no planner measurement', async ({ page }) => {
   const outbound: string[] = [];
@@ -207,8 +210,6 @@ test('generic calendar files download with storage blocked and no planner measur
   expect(text).toContain('DTSTART:20261104T091500');
   expect(text).not.toContain('PRIVATE-');
   expect(outbound).toEqual([]);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
 });
 test('labelled 2D settings and guide keyboard focus work without WebGL', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });

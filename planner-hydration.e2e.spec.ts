@@ -15,7 +15,7 @@ test('planner protects edits until hydration and keeps the chosen calendar dates
     await expect(page.getByRole('heading', { name: 'My stress & support next step', exact: true })).toBeVisible();
     await expect(date).toBeDisabled();
     await expect(page.getByLabel('One manageable action', { exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Restore my plan', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Restore legacy saved copy', exact: true })).toBeDisabled();
     await expect(page.getByRole('link', { name: /Explore stress & support in the Habit Explorer/ })).toBeEnabled();
     releaseScripts();
     await expect(date).toBeEnabled();

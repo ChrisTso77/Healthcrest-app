@@ -31,16 +31,18 @@ test('guided choice links learning, a labelled view and an editable plan without
   expect(await page.evaluate(() => localStorage.getItem('healthcrest.habit-draft.v1'))).toBeNull();
 });
 
-test('a guided starter never automatically overwrites or restores a saved plan', async ({ page }) => {
+test('a guided starter never automatically overwrites or restores a legacy plan', async ({ page }) => {
+  const drafts = Object.fromEntries(['Fitness', 'Nutrition', 'Sleep', 'Stress'].map(pillar => [
+    pillar, { action: pillar === 'Sleep' ? 'My existing saved sleep idea' : 'Existing ' + pillar + ' idea', cue: '', support: '', reflection: '', week: null },
+  ]));
+  const saved = JSON.stringify({ version: 3, selected: 'Sleep', drafts });
   await page.goto('/next-step?pillar=sleep');
+  await page.evaluate(raw => localStorage.setItem('healthcrest.habit-draft.v1', raw), saved);
   const action = page.getByRole('textbox', { name: 'One manageable action', exact: true });
-  await action.fill('My existing saved sleep idea');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(() => localStorage.getItem('healthcrest.habit-draft.v1'));
   await page.goto('/next-step?pillar=sleep&idea=time');
   await expect(action).toHaveValue('Choose one part of my wind-down routine to make room for before my main sleep.');
   expect(await page.evaluate(() => localStorage.getItem('healthcrest.habit-draft.v1'))).toBe(saved);
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await expect(action).toHaveValue('My existing saved sleep idea');
 });
 

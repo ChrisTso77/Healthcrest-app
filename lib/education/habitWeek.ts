@@ -12,9 +12,15 @@ export type HabitWeek = {
   days: HabitDay[]; review: string; nextAction: string;
 };
 type WeekAction = Pick<HabitWeek, 'action' | 'cue' | 'support'>;
+// Reject NUL, C0/C1 control chars (allowing tab, LF and CR for multiline notes)
+// and Unicode BiDi override/isolate/mark controls (SEC-04).
+const UNSAFE_TEXT_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
+export const hasUnsafePlannerChars = (value: string): boolean => UNSAFE_TEXT_CHARS.test(value);
+export const isSafePlannerText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length <= max && !hasUnsafePlannerChars(value);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const within = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
+const within = (value: unknown, max: number): value is string => isSafePlannerText(value, max);
 
 export function isWeekStart(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01' || value > '9999-12-25') return false;

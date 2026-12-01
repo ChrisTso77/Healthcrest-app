@@ -98,19 +98,29 @@ test("legacy original, connected-habit and direct scanner URLs remain functional
   ).toBeVisible();
 });
 
-test("Explorer, scanner and public return links preserve a saved synthetic Planner copy", async ({
+test("Explorer, scanner and public return links preserve a legacy synthetic Planner copy", async ({
   page,
 }) => {
-  await page.goto("/next-step?pillar=sleep");
-  await page
-    .getByRole("textbox", { name: "One manageable action", exact: true })
-    .fill("Synthetic integration sleep plan");
-  await page
-    .getByRole("button", { name: "Save on this device", exact: true })
-    .click();
-  const saved = await page.evaluate(() =>
-    localStorage.getItem("healthcrest.habit-draft.v1"),
+  const drafts = Object.fromEntries(
+    ["Fitness", "Nutrition", "Sleep", "Stress"].map((pillar) => [
+      pillar,
+      {
+        action:
+          pillar === "Sleep"
+            ? "Synthetic integration sleep plan"
+            : "Synthetic " + pillar + " plan",
+        cue: "",
+        support: "",
+        reflection: "",
+        week: null,
+      },
+    ]),
   );
+  const saved = JSON.stringify({ version: 3, selected: "Sleep", drafts });
+  await page.goto("/next-step?pillar=sleep");
+  await page.evaluate((raw) => {
+    localStorage.setItem("healthcrest.habit-draft.v1", raw);
+  }, saved);
   await page.goto("/engine?pillar=sleep&idea=routine#explore");
   await page.getByRole("button", { name: "3 Experiment", exact: true }).click();
   await page.locator("#lesson-sleepDuration").fill("7.5");
@@ -134,7 +144,7 @@ test("Explorer, scanner and public return links preserve a saved synthetic Plann
     ),
   ).toBe(saved);
   await page
-    .getByRole("button", { name: "Restore saved draft", exact: true })
+    .getByRole("button", { name: "Restore legacy browser copy", exact: true })
     .click();
   await expect(
     page.getByRole("textbox", { name: "One manageable action", exact: true }),

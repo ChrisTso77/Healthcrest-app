@@ -22,7 +22,7 @@ export function HabitDraftOverview({ drafts, pillars, selected, onOpen }: {
       <div id={id + '-content'} hidden={!expanded}>
         {expanded && <>
           <h2>Your pillar drafts</h2>
-          <p>These are the drafts currently on this page, including any starter ideas. Restore your saved plan to see that copy. Saving is manual.</p>
+          <p>These are the drafts currently in page memory, including any starter ideas. Plans are not saved in browser storage; export a JSON backup to keep them, or import a backup (or restore a legacy browser copy) to load another copy.</p>
           <p>You can focus on one pillar; there is no need to complete all four. A day with a choice or a non-blank note counts as a check-in. Counts describe your records, not health outcomes.</p>
           <div className="hc-draft-overview-grid">
             {pillars.map(pillar => {

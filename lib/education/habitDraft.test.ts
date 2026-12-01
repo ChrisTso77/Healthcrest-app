@@ -64,10 +64,10 @@ describe('reflection storage compatibility', () => {
   test('accepts maximum editor lengths with escaped text but caps oversized payloads', () => {
     const data = valid();
     for (const draft of Object.values(data.drafts)) {
-      draft.action = '\u0001'.repeat(300);
-      draft.cue = '\u0001'.repeat(180);
-      draft.support = '\u0001'.repeat(180);
-      draft.reflection = '\u0001'.repeat(500);
+      draft.action = '"'.repeat(300);
+      draft.cue = '"'.repeat(180);
+      draft.support = '"'.repeat(180);
+      draft.reflection = '"'.repeat(500);
     }
     expect(parseSavedHabitDraft(JSON.stringify(data))).toEqual(data);
     expect(parseSavedHabitDraft(JSON.stringify({ ...valid(), extra: 'x'.repeat(120000) }))).toBeNull();
@@ -92,14 +92,14 @@ describe('seven-day storage compatibility', () => {
   test('accepts maximum escaped text across all four weeks and returns independent copies', () => {
     const data = valid();
     for (const draft of Object.values(data.drafts)) {
-      draft.action = '\u0001'.repeat(300);
-      draft.cue = '\u0001'.repeat(180);
-      draft.support = '\u0001'.repeat(180);
-      draft.reflection = '\u0001'.repeat(500);
+      draft.action = '\\'.repeat(300);
+      draft.cue = '\\'.repeat(180);
+      draft.support = '\\'.repeat(180);
+      draft.reflection = '\\'.repeat(500);
       const week = createHabitWeek('2026-10-28', draft);
-      week.days.forEach(day => { day.choice = 'adapted'; day.note = '\u0001'.repeat(180); });
-      week.review = '\u0001'.repeat(500);
-      week.nextAction = '\u0001'.repeat(300);
+      week.days.forEach(day => { day.choice = 'adapted'; day.note = '\\'.repeat(180); });
+      week.review = '\\'.repeat(500);
+      week.nextAction = '\\'.repeat(300);
       draft.week = week;
     }
     const raw = JSON.stringify(data);
@@ -108,5 +108,62 @@ describe('seven-day storage compatibility', () => {
     expect(parsed).toEqual(data);
     parsed!.drafts.Sleep.week!.days[0].note = 'Changed copy';
     expect(data.drafts.Sleep.week!.days[0].note).not.toBe('Changed copy');
+  });
+});
+
+describe('unsafe control and BiDi character rejection (SEC-04)', () => {
+  const unsafeSamples = [
+    ['NUL', 'Walk\u0000daily'],
+    ['C0 control', 'Walk\u0007daily'],
+    ['ESC control', 'Walk\u001bdaily'],
+    ['DEL control', 'Walk\u007fdaily'],
+    ['C1 control', 'Walk\u0085daily'],
+    ['BiDi RLO override', 'Walk \u202edaily'],
+    ['BiDi LRE embedding', 'Walk \u202adaily'],
+    ['BiDi isolate', 'Walk \u2066daily\u2069'],
+    ['BiDi mark', 'Walk \u200fdaily'],
+    ['Arabic letter mark', 'Walk \u061cdaily'],
+  ] as const;
+
+  test.each(unsafeSamples)('rejects %s in draft fields across v1-v3 payloads', (_label, bad) => {
+    for (const field of ['action', 'cue', 'support', 'reflection'] as const) {
+      const data = valid();
+      data.drafts.Sleep[field] = bad;
+      expect(parseSavedHabitDraft(JSON.stringify(data))).toBeNull();
+    }
+    const v1 = {
+      version: 1, selected: 'Sleep',
+      drafts: Object.fromEntries(['Fitness', 'Nutrition', 'Sleep', 'Stress'].map(pillar =>
+        [pillar, { action: pillar === 'Sleep' ? bad : 'Valid', cue: '', support: '' }])),
+    };
+    expect(parseSavedHabitDraft(JSON.stringify(v1))).toBeNull();
+  });
+
+  test.each(unsafeSamples)('rejects %s in week fields and daily notes', (_label, bad) => {
+    for (const mutate of [
+      (w: HabitWeek) => { w.action = bad; },
+      (w: HabitWeek) => { w.cue = bad; },
+      (w: HabitWeek) => { w.support = bad; },
+      (w: HabitWeek) => { w.review = bad; },
+      (w: HabitWeek) => { w.nextAction = bad; },
+      (w: HabitWeek) => { w.days[3].note = bad; },
+    ]) {
+      const data = valid();
+      const week = createHabitWeek('2026-10-28', data.drafts.Sleep);
+      mutate(week);
+      data.drafts.Sleep.week = week;
+      expect(parseSavedHabitDraft(JSON.stringify(data))).toBeNull();
+    }
+  });
+
+  test('allows tabs, newlines, carriage returns and normal Unicode across v1-v3 backups', () => {
+    const data = valid();
+    data.drafts.Sleep.action = 'Line 1\nLine 2\r\n\tIndented — ゆっくり';
+    data.drafts.Sleep.reflection = 'First thought\nSecond thought — café';
+    const week = createHabitWeek('2026-10-28', data.drafts.Sleep);
+    week.days[0] = { choice: 'adapted', note: 'Short walk\nFelt calmer' };
+    week.review = 'Helpful\tpattern\nKeep going.';
+    data.drafts.Sleep.week = week;
+    expect(parseSavedHabitDraft(JSON.stringify(data))).toEqual(data);
   });
 });

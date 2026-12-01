@@ -53,7 +53,7 @@ export async function checkSavedPlanRestore(page: Page, testInfo: TestInfo, unav
       { body: await page.screenshot(), contentType: 'image/png' });
   };
   await expectCopy();
-  for (const [origin, name] of [['return', 'Restore my plan'], ['saved', 'Restore saved draft']] as const) {
+  for (const [origin, name] of [['return', 'Restore legacy saved copy'], ['saved', 'Restore legacy browser copy']] as const) {
     const opener = page.getByRole('button', { name, exact: true });
     if (!unavailable) {
       // A clean page still restores only after one explicit activation.
@@ -93,7 +93,7 @@ export async function checkSavedPlanRestore(page: Page, testInfo: TestInfo, unav
     await expect(confirmation).toHaveCount(0);
     await expectCopy();
     if (unavailable) {
-      const error = unavailable === 'invalid' ? /No compatible saved draft/ : /Saved drafts are unavailable/;
+      const error = unavailable === 'invalid' ? /No compatible legacy saved copy/ : /Legacy browser copies are unavailable/;
       await expect(opener).toBeFocused();
       await expect(opener).toHaveAccessibleDescription(error);
       await expect(page.getByRole('status')).toContainText(error);
@@ -109,14 +109,15 @@ export async function checkSavedPlanRestore(page: Page, testInfo: TestInfo, unav
     }
   }
   if (!unavailable) {
-    await action.fill('Explicitly saved page action.');
-    await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+    await action.fill('Explicitly exported page action.');
+    await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
     await expect(keep).toBeFocused();
-    await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+    expect((await downloading).suggestedFilename()).toBe('healthcrest-plan-backup.json');
     await expect(confirmation).toHaveCount(0);
-    const current = await probe();
-    expect(current).toMatchObject({ reads, writes: 1, removals: 0 });
-    expect(JSON.parse(current.saved!).drafts.Sleep.action).toBe('Explicitly saved page action.');
+    // Exporting never writes to or deletes the legacy browser copy.
+    await expectCopy();
     await expect(replace).toHaveCount(0);
   }
   expect(await page.evaluate(() => localStorage.getItem('unrelated-preference'))).toBe('keep');

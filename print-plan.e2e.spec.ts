@@ -24,7 +24,6 @@ test('keyboard printing uses current selected page edits without saving or sendi
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/next-step');
   await page.getByLabel('One manageable action', { exact: true }).fill('MOVEMENT-ONLY-PRIVATE');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
   const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   await page.getByRole('group', { name: 'Choose a habit pillar', exact: true }).getByRole('button', { name: 'Sleep', exact: true }).click();
   await page.getByLabel('One manageable action', { exact: true }).fill('SLEEP-PAGE-EDIT');
@@ -37,7 +36,7 @@ test('keyboard printing uses current selected page edits without saving or sendi
   await expect(printCopy(page)).not.toContainText('MOVEMENT-ONLY-PRIVATE');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(saved);
   expect(outbound).toEqual([]);
-  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have unexported page edits.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
