@@ -695,3 +695,143 @@ test("reduced-motion optional 3D control stays honest and explains why motion st
     "true",
   );
 });
+
+test("Stress view immediately exposes urgent mental health support on Step 1 and hides it on other pillars", async ({
+  page,
+}) => {
+  async function expectUrgentSupportVisible() {
+    const urgent = page.getByRole("complementary", {
+      name: "Urgent mental health support",
+      exact: true,
+    });
+    await expect(urgent).toBeVisible();
+    await expect(
+      urgent.getByRole("heading", {
+        level: 3,
+        name: "Need support now?",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      urgent.getByRole("link", { name: "use NHS 111 online", exact: true }),
+    ).toHaveAttribute("href", "https://111.nhs.uk/");
+    await expect(
+      urgent.getByRole("link", { name: "111", exact: true }),
+    ).toHaveAttribute("href", "tel:111");
+    await expect(
+      urgent.getByRole("link", { name: "Samaritans", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
+    );
+    await expect(
+      urgent.getByRole("link", { name: "116 123", exact: true }),
+    ).toHaveAttribute("href", "tel:116123");
+    await expect(
+      urgent.getByRole("link", { name: "999", exact: true }),
+    ).toHaveAttribute("href", "tel:999");
+    await expect(
+      urgent.getByRole("link", {
+        name: "NHS urgent-help guidance",
+        exact: true,
+      }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/",
+    );
+  }
+
+  // Direct link to Stress opens immediately on Step 1 with UrgentSupport visible.
+  await page.goto("/engine?pillar=stress#explore");
+  await expect(
+    page.getByRole("heading", {
+      level: 2,
+      name: "Stress and social support",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 3, name: "Understand", exact: true }),
+  ).toBeVisible();
+  await expectUrgentSupportVisible();
+
+  // Switching to Movement, Food, or Sleep hides the urgent-support landmark cleanly.
+  const habitNav = page.getByRole("navigation", { name: "Choose a habit" });
+  const urgentLandmark = page.getByRole("complementary", {
+    name: "Urgent mental health support",
+    exact: true,
+  });
+  for (const habitName of ["Movement", "Food", "Sleep"]) {
+    await habitNav
+      .getByRole("button", { name: new RegExp("^" + habitName) })
+      .click();
+    await expect(urgentLandmark).toHaveCount(0);
+  }
+
+  // Switching back to Stress in Explorer V2 restores UrgentSupport on Step 1.
+  await page.goto(route + "#explore");
+  await expect(urgentLandmark).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Choose a habit" })
+    .getByRole("button", { name: /^Stress and social support/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { level: 3, name: "Understand", exact: true }),
+  ).toBeVisible();
+  await expectUrgentSupportVisible();
+});
+
+for (const width of [320, 1440]) {
+  test(`Stress view with urgent support passes axe WCAG 2.2 AA, reflow, and keyboard Step 1-5 focus at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/engine?pillar=stress#explore");
+    const urgent = page.getByRole("complementary", {
+      name: "Urgent mental health support",
+      exact: true,
+    });
+    await expect(urgent).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+
+    await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    const violations = await page.evaluate(async () => {
+      const axe = (
+        window as unknown as {
+          axe: {
+            run: (
+              node: Element,
+              options: unknown,
+            ) => Promise<{ violations: { id: string }[] }>;
+          };
+        }
+      ).axe;
+      return (
+        await axe.run(document.querySelector(".ev2")!, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+          },
+        })
+      ).violations.map((x) => x.id);
+    });
+    expect(violations).toEqual([]);
+
+    // Keyboard navigation Step 1 -> 5 retains focus flow and keeps urgent support visible.
+    const next = page.getByRole("button", { name: "Next →", exact: true });
+    for (const name of ["Explore", "Experiment", "Apply", "Learn more"]) {
+      await next.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeFocused();
+      await expect(urgent).toBeVisible();
+    }
+    await expect(next).toBeDisabled();
+  });
+}
+

@@ -22,6 +22,7 @@ import {
   type JourneyConstraint,
 } from "@/lib/education/startJourney";
 import { ModalDialog } from "@/components/ModalDialog";
+import { UrgentSupport } from "@/components/UrgentSupport";
 import { useReducedMotion } from "@/lib/accessibility/useReducedMotion";
 import {
   pillarsReducer,
@@ -574,6 +575,11 @@ export function ExplorerPrototype({
               </div>
             </div>
           </div>
+          {habit === 3 && (
+            <div className="ev2-urgent-support">
+              <UrgentSupport headingLevel={3} />
+            </div>
+          )}
           <div className="ev2-deeper-heading">
             <h3>A little more context</h3>
             <p>Open what interests you. Leave the rest for later.</p>
