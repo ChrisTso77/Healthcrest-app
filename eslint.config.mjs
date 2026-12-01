@@ -11,7 +11,10 @@ export default defineConfig([
     'build/**',
     'next-env.d.ts',
     'test-results/**',
+    'test-results-education/**',
     'playwright-report/**',
+    'playwright-compatibility-report/**',
     'blob-report/**',
+    'artifacts/**',
   ]),
 ]);

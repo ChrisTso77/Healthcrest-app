@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { createServer } from 'node:http';
 
 const policy = "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'";
+const permissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()';
+const hstsPolicy = 'max-age=31536000; includeSubDomains';
 type PolicyWindow = Window & { policyViolations?: string[] };
 
 async function observePolicy(page: Page) {
@@ -22,6 +24,8 @@ test('containment headers cover pages, API and icon without replacing existing h
     expect(response.status()).toBe(200);
     expect(response.headers()['content-security-policy']).toBe(policy);
     expect(response.headers()['x-frame-options']).toBe('SAMEORIGIN');
+    expect(response.headers()['permissions-policy']).toBe(permissionsPolicy);
+    expect(response.headers()['strict-transport-security']).toBe(hstsPolicy);
     expect(response.headers()['referrer-policy']).toBe('no-referrer');
     expect(response.headers()['x-content-type-options']).toBe('nosniff');
     if (path === '/favicon.ico') expect(response.headers()['content-type']).toContain('image/png');

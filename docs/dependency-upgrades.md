@@ -76,3 +76,23 @@ After approved #133 (`a0ad203925e0d489324d3f33b6c090df93829050`), review Rolldow
 The Rolldown changes affect transforms/module chunk ordering/resolution and native-worker handling, so install with scripts enabled and exercise the real Vitest/build paths. Every native binding version must match; do not treat this as an independent patch-only binary change. Axe4.14 satisfies JSX-a11y6.10.2's existing range. The plugin imports its autocomplete virtual rule; new axe browser-audit rules do not automatically become enabled ESLint rules or establish WCAG conformance. Compare the effective client/server lint rule maps and run lint/types/unit/build/browser checks.
 
 Keep full final-head hosted release, Chromium/WebGL, Firefox/WebKit, measurement-off and performance gates. A successful local native install does not validate macOS/Windows/other binding binaries. No peer overrides, rule suppression or release-budget changes are included. Merge approval is separate; prior approval stops at #133.
+
+## ESLint 9 EOL assessment and upgrade plan — 30 November 2026
+
+Read-only npm registry check on 30 November 2026 (no changes to `package.json` or `package-lock.json` in this check):
+
+- **Current position**: The repository locks `eslint@^9.39.5` (published 10 July 2026, now on npm's `maintenance` dist-tag). ESLint 10.0.0 shipped 6 February 2026 and `latest` is `10.16.0` (published 27 November 2026). ESLint 9 is past active upstream support; launch item L14 remains open.
+- **Risk boundary**: `eslint` is a development-only dependency (`devDependencies`) used in local shells and CI; it is not bundled into or executed by the Next.js production runtime.
+- **Verified upstream peer blockers**:
+  - `eslint-config-next` (`latest` `16.4.6`, `rc` `16.5.0-rc.0`, and `canary` `16.5.0-canary.75`) declares `peerDependencies.eslint: ">=9.0.0"`, and `@next/eslint-plugin-next`, `typescript-eslint@8.74.0`, and `eslint-plugin-react-hooks@7.1.1` already accept `eslint@^10.0.0`.
+  - Three transitive plugins required directly by `eslint-config-next` still exclude ESLint 10 in their latest published releases:
+    - `eslint-plugin-react@7.37.5`: `"eslint": "^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7"`
+    - `eslint-plugin-jsx-a11y@6.10.2`: `"eslint": "^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9"`
+    - `eslint-plugin-import@2.32.0`: `"eslint": "^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9"`
+- **Compatibility plan**:
+  1. Keep strict peer resolution intact; do **not** bypass peers (`--legacy-peer-deps` / `overrides`) or disable React, import, or accessibility lint rules to force ESLint 10 prematurely.
+  2. Re-check npm metadata when `eslint-config-next` or its three blocking plugins publish ESLint 10-compatible releases (or when Next.js migrates its preset to ESLint 10-native plugin replacements).
+  3. Once strict resolution succeeds cleanly, land ESLint 10 in a dedicated tooling PR verified with:
+     - Before/after effective rule-map diffs (`npx eslint --print-config` on representative client, server, API, and script files) confirming zero unintended rule drops;
+     - Clean `npm ci --strict-peer-deps`, `npm run lint`, `./node_modules/.bin/tsc --noEmit --incremental false`, `npm run test:unit`, safeguard tests, and full hosted CI;
+     - Updating this record and closing L14 only after the merged PR passes hosted CI.
