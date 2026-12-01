@@ -1,8 +1,8 @@
 # Resumable launch progress
 
-Current handoff updated 12 November 2026 after owner-approved preparation release #137, merged/deployed as `021341d`. Canonical identity and live workflow are verified; see ../agent/PROJECT_STATE.md and RELEASE-EVIDENCE.md for current results and limits. Historical sections below retain their original revisions/dates. Future releases need their own approval; full launch acceptance remains pending.
+Current handoff updated 1 December 2026 after sequential owner-authorised integration through PR #158, live on `https://www.healthcrest.uk` at `35cb1eda41d400298812eea4998c4e280dcc4277` (`Production release smoke check` `46667626037` PASS; ruleset `protect-main-production` `28425220` active). See [PROJECT_STATE.md](../agent/PROJECT_STATE.md) and [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md) for full PR #149–#158 verification, retained failures, and live Report-Only CSP observations. Historical sections below retain their original revisions/dates. Future releases need separate approval; full launch acceptance remains pending (Gates A–D remain open for clinical renewals, L01 qualified human review, D01–D03 disclosures, D07/L09 Windows backup/restore/rollback evidence, and D09 physical-device/AT matrix).
 
-Read ROADMAP.md, RELEASE-EVIDENCE.md and LAUNCH-CHECKLIST.md together. Preserve the educational mission, canonical https://www.healthcrest.uk, manual saved-plan handling, default-off independent measurement and approved assets. Do not publish unreviewed advice or invented legal/provider facts.
+Read ROADMAP.md, RELEASE-EVIDENCE.md and LAUNCH-CHECKLIST.md together. Preserve the educational mission, canonical https://www.healthcrest.uk, Model 2 page-memory planner handling, default-off independent measurement and approved assets. Do not publish unreviewed advice or invented legal/provider facts.
 
 ## Historical verified releases and runtime baseline
 

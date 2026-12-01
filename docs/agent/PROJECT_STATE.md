@@ -1,8 +1,24 @@
 # Current engineering state
 
-Updated 16 November 2026. Current local work is separate from deployed production.
+Updated 1 December 2026. Reconciled against verified protected `main` and live canonical `https://www.healthcrest.uk` at `35cb1eda41d400298812eea4998c4e280dcc4277`. Historical sections below remain intact as their original revision records.
 
-## Current initiative — Explorer keyboard accessibility (16 November)
+## Verified production baseline — 1 December 2026
+
+- Protected `main` and live `https://www.healthcrest.uk` serve `35cb1eda41d400298812eea4998c4e280dcc4277`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
+- Sequentially integrated and live-smoke-verified PRs since `6598a05e`:
+  - **PR #150 (`4ae0afc1`)**: Next.js `16.4.6`, lazy validated Sanity client, `/api/presets` caching/slug validation/non-reflective errors (`smoke 46508197835` PASS). Superseded PR #148 closed.
+  - **PR #149 (`b3115b4c`)**: SHA-pinned CI actions, `Permissions-Policy`, `Strict-Transport-Security`, `--audit-level=moderate`, `cross-spawn@7.1.2` critical fix (`smoke 46591714932` PASS).
+  - **PR #151 (`2371da71`)**: Explorer V2 modal focus trap, `>=7:1` dark focus ring, landscape fix, honest reduced-motion controls (`smoke 46593024017` PASS).
+  - **PR #152 (`e2e754fc`)**: Restored `<UrgentSupport />` on Explorer V2 default Stress view (`smoke 46610679822` PASS).
+  - **PR #153 (`b5625f7f`) + Hotfix PR #157 (`a2146f85`)**: Report-Only nonce CSP via `proxy.ts` + externalized `/no-script.css` (zero inline `<style>` tags). Retained failed smoke `46612392849` on `b5625f7f` (`Missing page is not marked noindex`); resolved in PR #157 via `app/not-found.tsx` metadata `robots: { index: false, follow: false }` (`smoke 46651395088` PASS). Live Vercel Report-Only observation proved framework `<script>` tags on Vercel receive `0/13` nonces at `b5625f7f`/`a2146f85` (`0/12` on `/` and `0/14` on `/engine` at `eee7ea3e`, vs `12/12` on `/` and `14/14` on `/engine` locally) while `next.config.ts` holds enforced baseline containment CSP — **strict CSP MUST remain Report-Only (NOT enforced)** pending dedicated Vercel nonce-ownership remediation.
+  - **PR #154 (`c9ef8375`)**: Model 2 Planner confidentiality — page-memory editing only (zero `localStorage.setItem` in Planner), read-only legacy v1–v3 recovery, separate removal confirmation, dirty-edit navigation guard (`PlannerNavigationGuard`), inline shared-device privacy warning, non-encrypted JSON disclosure (`smoke 46654902203` PASS).
+  - **PR #155 (`db4c14a4`)**: Design-token consolidation and Learn/Start/Guide/UrgentSupport UI polish. Retained initial CI failure (`212ms > 200ms` TBT on `142479926985`); paired 12-run diagnostic proved PR #155 reduced TBT vs `main`; post-rebase CI `46655170430` passed all 8 Lighthouse profiles (`explorer-2d-mobile` TBT `132ms`, unchanged `200ms` budget; `smoke 46657108608` PASS).
+  - **PR #156 (`eee7ea3e`)**: Four gated interactive educational prototypes at `/learn/tools` — fail-closed HTTP `404` in production (`leaksPreviewTitle: false`, `leaksToolContent: false`, excluded from sitemap/navigation, zero persistence/transmission, Cross-Pillar Map excluded; `smoke 46659794825` PASS).
+  - **PR #158 (`35cb1eda`)**: `HC-401` all-13-routes WCAG 2.2 AA Playwright accessibility suite (`all-routes-accessibility.e2e.spec.ts`) + manual physical-device/AT testing matrix (`docs/launch/MANUAL-DEVICE-TESTING-MATRIX.md`; `smoke 46667626037` PASS).
+- Frozen Body Scanner source (`components/BodyScanExplorer.tsx`) and original media assets (`body-scan-female.webp`, `body-scan-male.webp`) remain bit-for-bit identical across all releases. Optional telemetry remains OFF (`HEALTHCREST_TELEMETRY_ENABLED` unset/false). Production dependency audit (`--omit=dev --audit-level=moderate`): `0 vulnerabilities` (dev-only `minimatch` `GHSA-g3hv-75wg-m249` retained per `DECISIONS.md`).
+- **Pending launch & owner blockers remain OPEN:** all 14 live clinical items (`G1–G4`, `S1–S8`, `C1`, `B1`) overdue for owner renewal; draft Evidence Library & `/learn/tools` remain unpublished (`clinicalReviewer: null`); L01 qualified independent human security review; D01/D02/D03 provider/company/retention disclosures; D07/L09 current Windows Sanity backup freshness, off-device encrypted copy, isolated non-production restore rehearsal, and separately approved production rollback drill; D09 physical-device/AT manual matrix (`M-01`–`M-08`); PR #139/#140 unique security/evidence salvage (`SECURITY.md`, Phase 11–14 registers) before closing.
+
+## Historical initiative — Explorer keyboard accessibility (16 November)
 
 - #146 merged with owner approval as 00f74a2. Canonical identity and live smoke
   43932961527 PASS; all six post-merge CI jobs in 43932757233 now PASS.
