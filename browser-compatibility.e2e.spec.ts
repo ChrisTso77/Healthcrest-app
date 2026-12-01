@@ -287,7 +287,11 @@ test('guide-to-plan navigation and missing-page recovery are server rendered wit
     await expect(page.getByText(/Enable JavaScript to switch pillars/)).toBeVisible();
     const response = await page.goto('/learn/not-a-guide');
     expect(response?.status()).toBe(404);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    const robotsDirectives = await page.locator('meta[name="robots"]').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('content') ?? '')
+    );
+    expect(robotsDirectives.length).toBeGreaterThan(0);
+    expect(robotsDirectives.every(content => /\bnoindex\b/i.test(content))).toBe(true);
   } finally { await context.close(); }
 });
 

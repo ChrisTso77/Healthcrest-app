@@ -1,7 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
 import './landing.css';
 import './not-found.css';
+
+export const metadata: Metadata = {
+  title: 'Page not found | Healthcrest',
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (
