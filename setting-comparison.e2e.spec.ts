@@ -13,7 +13,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   test('comparison values lead the reading order at ' + viewport.width + 'px', async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await boot(page);
-    for (const [label, value] of [['Weekly aerobic activity', '200'], ['Sleep Duration', '6'], ['Whole Food Ratio', '50'], ['Perceived Stress Level', '5']]) {
+    for (const [label, value] of [['Weekly aerobic activity', '200'], ['Sleep Duration', '6'], ['Food variety setting', '50'], ['Perceived Stress Level', '5']]) {
       await page.getByRole('slider', { name: label, exact: true }).fill(value);
     }
     await trigger(page).click();
@@ -21,7 +21,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const table = comparison.getByRole('table', { name: 'Settings at a glance', exact: true });
     await expect(table.getByRole('columnheader')).toHaveText(['Input', 'Starting', 'Current']);
     await expect(table.getByRole('row')).toHaveCount(5);
-    for (const [label, unit, start, current] of [['Weekly aerobic activity', 'minutes/week', '180', '200'], ['Whole-food setting', '%', '80', '50'], ['Sleep duration', 'hours/night', '8', '6'], ['Perceived stress', 'out of 10', '2', '5']]) {
+    for (const [label, unit, start, current] of [['Weekly aerobic activity', 'minutes/week', '180', '200'], ['Food variety setting', '%', '80', '50'], ['Sleep duration', 'hours/night', '8', '6'], ['Perceived stress', 'out of 10', '2', '5']]) {
       const row = table.getByRole('row').filter({ hasText: label });
       await expect(row.getByRole('rowheader')).toContainText(unit);
       await expect(row.getByRole('cell').first()).toHaveText(start);
@@ -60,7 +60,7 @@ for (const width of [320, 768, 1350]) {
     await boot(page);
     const saved = 'PRIVATE-SAVED-PLAN';
     await page.evaluate(value => localStorage.setItem('healthcrest.habit-draft.v1', value), saved);
-    for (const [label, value] of [['Weekly aerobic activity', '200'], ['Sleep Duration', '6'], ['Whole Food Ratio', '50'], ['Perceived Stress Level', '5']]) {
+    for (const [label, value] of [['Weekly aerobic activity', '200'], ['Sleep Duration', '6'], ['Food variety setting', '50'], ['Perceived Stress Level', '5']]) {
       await page.getByRole('slider', { name: label, exact: true }).fill(value);
     }
     await trigger(page).click();
@@ -87,7 +87,7 @@ for (const width of [320, 768, 1350]) {
     await testInfo.attach(`restored-settings-${width}px`, { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
     await expect(trigger(page)).toBeFocused();
-    for (const [label, value] of [['Weekly aerobic activity', '180'], ['Sleep Duration', '8'], ['Whole Food Ratio', '80'], ['Perceived Stress Level', '2']]) {
+    for (const [label, value] of [['Weekly aerobic activity', '180'], ['Sleep Duration', '8'], ['Food variety setting', '80'], ['Perceived Stress Level', '2']]) {
       await expect(page.getByRole('slider', { name: label, exact: true })).toHaveValue(value);
     }
     await expect(page.getByRole('button', { name: 'Sleep', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -115,7 +115,7 @@ test('restoring a chosen reference keeps the 3D topic, camera, canvas and compar
   await expect(summarySleep.getByRole('cell').nth(1)).toHaveText(/^5\s*Unchanged$/);
   await page.keyboard.press('Escape');
   await page.getByRole('slider', { name: 'Sleep Duration', exact: true }).fill('6');
-  await page.getByRole('slider', { name: 'Whole Food Ratio', exact: true }).fill('20');
+  await page.getByRole('slider', { name: 'Food variety setting', exact: true }).fill('20');
   await trigger(page).click();
   await expect(summarySleep.getByRole('cell').first()).toHaveText('5');
   await expect(summarySleep.getByRole('cell').nth(1)).toHaveText(/^6\s*Changed$/);
@@ -127,7 +127,7 @@ test('restoring a chosen reference keeps the 3D topic, camera, canvas and compar
   await expect(dialog(page).getByRole('region', { name: '3D appearance comparison', exact: true })).toContainText('The 3D appearance is unchanged');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('slider', { name: 'Sleep Duration', exact: true })).toHaveValue('5');
-  await expect(page.getByRole('slider', { name: 'Whole Food Ratio', exact: true })).toHaveValue('80');
+  await expect(page.getByRole('slider', { name: 'Food variety setting', exact: true })).toHaveValue('80');
   await expect(page.getByRole('button', { name: 'Food', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /lite 3d/i })).toHaveAttribute('aria-pressed', 'true');
   await expect(viewport).toHaveAttribute('data-camera-shot', 'shot-2-failure');
@@ -239,10 +239,10 @@ test('3D comparisons distinguish numerical changes from real scene changes', asy
 
 test('a combined scene explains why changed food values leave its appearance unchanged', async ({ page }) => {
   await boot(page, 'pillar=systems');
-  await page.getByRole('slider', { name: 'Whole Food Ratio', exact: true }).fill('20');
+  await page.getByRole('slider', { name: 'Food variety setting', exact: true }).fill('20');
   await trigger(page).click();
-  await expect(dialog(page).getByRole('region', { name: 'Whole-food setting comparison', exact: true })).toContainText('-60 percentage points');
-  await expect(dialog(page).getByRole('region', { name: 'Whole-food setting comparison', exact: true })).toContainText('This setting is not used by the current 3D scene.');
+  await expect(dialog(page).getByRole('region', { name: 'Food variety setting comparison', exact: true })).toContainText('-60 percentage points');
+  await expect(dialog(page).getByRole('region', { name: 'Food variety setting comparison', exact: true })).toContainText('This setting is not used by the current 3D scene.');
   await expect(dialog(page).getByRole('region', { name: '3D appearance comparison', exact: true })).toContainText('Food and strength settings do not change this combined 3D colour.');
   await expect(dialog(page).getByRole('region', { name: '3D appearance comparison', exact: true })).toContainText('The 3D appearance is unchanged');
 });

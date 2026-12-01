@@ -85,7 +85,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function requestRestore(origin: RestoreOrigin) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setStatus('');
     if (unsavedChanges) {
       setRestoreRequest({ origin, stage: 'confirm' });
@@ -94,7 +94,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function restoreDraft(origin: RestoreOrigin) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setRestoreRequest(null);
     try {
       const saved = parseSavedHabitDraft(window.localStorage.getItem(HABIT_DRAFT_KEY));
@@ -143,7 +143,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function importBackup(saved: SavedHabitDraft) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setPlanRevision(current => current + 1);
     setDrafts(saved.drafts);
     setSelected(saved.selected);
@@ -161,7 +161,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
 
   function downloadBackup() {
     setRestoreRequest(null);
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     try {
       downloadHabitBackup({ version: 3, selected, drafts });
       setUnsavedChanges(false);
@@ -172,7 +172,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function startNextWeek(week: HabitWeek) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setDrafts(current => ({ ...current, [selected]: { ...current[selected], action: week.action, cue: week.cue, support: week.support, week } }));
     setUnsavedChanges(true);
     setRestoreRequest(null);
