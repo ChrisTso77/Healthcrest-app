@@ -34,11 +34,10 @@ jobs:
         run: npm ci
 
       - name: Audit Production Dependencies
-        # Tighten to --audit-level=moderate once HC-101 (Next.js moderate patch) lands.
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
 
-      - name: Advisory Moderate & Dev Dependency Audit
-        # Informational visibility only; does not weaken the mandatory production gate above.
+      - name: Advisory Dev Dependency Audit
+        # Informational visibility for devDependencies only; does not weaken the mandatory production gate above.
         continue-on-error: true
         run: npm audit --audit-level=moderate
 
