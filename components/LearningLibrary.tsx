@@ -61,8 +61,14 @@ export function LearningLibrary({ journeyConstraint }: { journeyConstraint?: Jou
               const guide = PILLAR_GUIDES[topic.key];
               const practicalGuide = learningGuideHref(topic.key, journeyConstraint);
               const match = findGuideSearchMatch(guideForPillar(topic.key), query);
+              const isSystems = topic.key === 'Systems';
               return (
-                <article id={'topic-' + topic.slug} key={topic.key} aria-labelledby={id + '-' + topic.slug} className="hc-learn-topic">
+                <article
+                  id={'topic-' + topic.slug}
+                  key={topic.key}
+                  aria-labelledby={id + '-' + topic.slug}
+                  className={isSystems ? 'hc-learn-topic hc-learn-topic-systems' : 'hc-learn-topic'}
+                >
                   <h3 id={id + '-' + topic.slug}>{topic.label}</h3>
                   <p className="hc-learn-goal">{guide.goal}</p>
                   <p>{guide.guidance}</p>
@@ -72,17 +78,39 @@ export function LearningLibrary({ journeyConstraint }: { journeyConstraint?: Jou
                     <summary>How the Habit Explorer illustrates {topic.label.toLowerCase()}</summary>
                     <p>{guide.visual}</p>
                   </details>
-                  <a href={guide.sourceUrl} target="_blank" rel="noopener noreferrer" className="hc-text-link">
+                  <a href={guide.sourceUrl} target="_blank" rel="noopener noreferrer" className="hc-text-link hc-learn-source-link">
                     {guide.sourceLabel}<span className="hc-visually-hidden"> (opens in a new tab)</span>
                   </a>
-                  {practicalGuide && <Link prefetch={false} href={practicalGuide} className="hc-text-link">Read the practical guide</Link>}
+                  {isSystems && (
+                    <p className="hc-learn-explorer-note">
+                      Opens the dark-theme Habit Explorer in its combined 2D and 3D view so you can explore the habits side by side.
+                    </p>
+                  )}
                   {practicalGuide && match && <p className="hc-learn-match">
                     <strong>Matching {match.kind}: </strong>
                     <a href={practicalGuide + '#' + match.fragment} className="hc-text-link">{match.title}</a>
                   </p>}
                   <div className="hc-learn-topic-actions">
-                    <Link prefetch={false} href={journeyExplorerHref(topic.key, journeyConstraint)} className="hc-text-link">Explore in the Habit Explorer</Link>
-                    <Link prefetch={false} href={journeyPlannerHref(topic.key, journeyConstraint)} className="hc-text-link">Make a next step</Link>
+                    {practicalGuide ? (
+                      <>
+                        <Link prefetch={false} href={practicalGuide} className="hc-button hc-button-primary hc-learn-primary-cta">
+                          Read the practical guide
+                        </Link>
+                        <div className="hc-learn-secondary-actions">
+                          <Link prefetch={false} href={journeyExplorerHref(topic.key, journeyConstraint)} className="hc-text-link">Explore in the Habit Explorer</Link>
+                          <Link prefetch={false} href={journeyPlannerHref(topic.key, journeyConstraint)} className="hc-text-link">Make a next step</Link>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <Link prefetch={false} href={journeyExplorerHref(topic.key, journeyConstraint)} className="hc-button hc-button-primary hc-learn-primary-cta">
+                          Explore in the Habit Explorer
+                        </Link>
+                        <div className="hc-learn-secondary-actions">
+                          <Link prefetch={false} href={journeyPlannerHref(topic.key, journeyConstraint)} className="hc-text-link">Make a next step</Link>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </article>
               );
