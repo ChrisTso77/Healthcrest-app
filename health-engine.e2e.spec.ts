@@ -658,7 +658,7 @@ test.describe('Healthcrest production regression', () => {
     }
 
     const sleep = page.getByRole('slider', { name: 'Sleep Duration', exact: true });
-    await expect(sleep).toHaveAccessibleDescription('Adults often need 7–9 hours; quality and routine also matter.');
+    await expect(sleep).toHaveAccessibleDescription('Adults often need 7–9 hours (ages 6–12: 9–12h; ages 13–18: 8–10h); quality and routine also matter.');
     await sleep.fill('7.5');
     await sleep.focus();
     await page.keyboard.press('ArrowRight');
