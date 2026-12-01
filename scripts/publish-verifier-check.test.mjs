@@ -1,0 +1,492 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { generateKeyPairSync, verify } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  CHECK_RUN_NAME,
+  MAX_JWT_LIFETIME_SECONDS,
+  PROTECTED_BODY_SCAN_BASELINE_HASHES,
+  REQUIRED_ATTESTATION_FIELDS,
+  buildCheckRunPayload,
+  createAppJwt,
+  exchangeInstallationToken,
+  loadVerifierCredentials,
+  parseCliArgs,
+  publishCheckRun,
+  redactSensitiveText,
+  validateAttestation,
+} from './publish-verifier-check.mjs';
+
+const SCRIPT_PATH = fileURLToPath(new URL('./publish-verifier-check.mjs', import.meta.url));
+const REPO_ROOT = path.resolve(path.dirname(SCRIPT_PATH), '..');
+
+const HEAD_SHA = 'a'.repeat(40);
+const STALE_SHA = 'b'.repeat(40);
+const BASE_SHA = 'c'.repeat(40);
+const EVIDENCE_SHA = 'd'.repeat(64);
+
+const { privateKey: EPHEMERAL_PRIVATE_KEY_PEM, publicKey: EPHEMERAL_PUBLIC_KEY_PEM } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+
+const { publicKey: OTHER_PUBLIC_KEY_PEM } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+
+function makeValidAttestation(overrides = {}) {
+  return {
+    prNumber: 161,
+    headSha: HEAD_SHA,
+    baseSha: BASE_SHA,
+    changedFiles: ['scripts/publish-verifier-check.mjs', 'docs/launch/INDEPENDENT-VERIFIER-APP-RUNBOOK.md'],
+    checksExecuted: [
+      { command: 'npm run lint', exitCode: 0, summary: 'ESLint passed with 0 errors' },
+      { command: './node_modules/.bin/tsc --noEmit --incremental false', exitCode: 0, summary: 'TypeScript check passed' },
+    ],
+    securityFindings: [],
+    protectedIntegrity: { ...PROTECTED_BODY_SCAN_BASELINE_HASHES },
+    evidenceDigest: EVIDENCE_SHA,
+    outcome: 'PASS',
+    verifierIdentity: 'healthcrest-verifier-runtime-v1',
+    verifiedAt: '2026-12-01T16:15:00Z',
+    ...overrides,
+  };
+}
+
+test('valid PASS attestation builds exact Independent Verifier Gate Check Run payload bound to headSha', () => {
+  const attestation = makeValidAttestation();
+  const payload = buildCheckRunPayload(attestation, { expectedHeadSha: HEAD_SHA });
+
+  assert.equal(payload.name, 'Independent Verifier Gate');
+  assert.equal(payload.name, CHECK_RUN_NAME);
+  assert.equal(payload.head_sha, HEAD_SHA);
+  assert.equal(payload.status, 'completed');
+  assert.equal(payload.conclusion, 'success');
+  assert.equal(payload.completed_at, attestation.verifiedAt);
+  assert.equal(payload.external_id, `pr-161-${HEAD_SHA.slice(0, 12)}`);
+  assert.match(payload.output.title, /Independent Verifier Gate: PASS \(PR #161\)/);
+  assert.match(payload.output.summary, /MATCHED \(3\/3 frozen hashes\)/);
+  assert.match(payload.output.summary, new RegExp(HEAD_SHA));
+  assert.match(payload.output.summary, new RegExp(BASE_SHA));
+  assert.match(payload.output.summary, /healthcrest-verifier-runtime-v1/);
+  assert.match(payload.output.text, /scripts\/publish-verifier-check\.mjs/);
+});
+
+test('valid FAIL attestation maps to conclusion failure even when commands failed or hashes mismatched', () => {
+  const failingChecksAttestation = makeValidAttestation({
+    outcome: 'FAIL',
+    checksExecuted: [
+      { command: 'npm run test:unit', exitCode: 1, summary: '2 unit tests failed' },
+    ],
+    securityFindings: [
+      { id: 'SEC-01', severity: 'high', status: 'open', summary: 'Synthetic blocking finding for negative test' },
+    ],
+  });
+  const payload = buildCheckRunPayload(failingChecksAttestation);
+  assert.equal(payload.name, CHECK_RUN_NAME);
+  assert.equal(payload.conclusion, 'failure');
+  assert.equal(payload.head_sha, HEAD_SHA);
+  assert.match(payload.output.title, /Independent Verifier Gate: FAIL \(PR #161\)/);
+  assert.match(payload.output.text, /\[SEC-01\] \*\*high\*\* \(open\)/);
+
+  const hashMismatchFailAttestation = makeValidAttestation({
+    outcome: 'FAIL',
+    protectedIntegrity: {
+      ...PROTECTED_BODY_SCAN_BASELINE_HASHES,
+      'components/BodyScanExplorer.tsx': '0'.repeat(64),
+    },
+  });
+  const mismatchPayload = buildCheckRunPayload(hashMismatchFailAttestation);
+  assert.equal(mismatchPayload.conclusion, 'failure');
+  assert.match(mismatchPayload.output.summary, /MISMATCH \(1 file\(s\)\)/);
+});
+
+test('rejects PASS when any executed command has non-zero exitCode', () => {
+  const attestation = makeValidAttestation({
+    outcome: 'PASS',
+    checksExecuted: [
+      { command: 'npm run lint', exitCode: 0, summary: 'OK' },
+      { command: 'npm run test:unit', exitCode: 2, summary: 'Test suite failed' },
+    ],
+  });
+  assert.throws(
+    () => buildCheckRunPayload(attestation),
+    /Cannot accept outcome "PASS": 1 executed check\(s\) exited with non-zero status/,
+  );
+});
+
+test('rejects PASS when any protected Body Scanner SHA-256 hash mismatches', () => {
+  for (const protectedPath of Object.keys(PROTECTED_BODY_SCAN_BASELINE_HASHES)) {
+    const tampered = makeValidAttestation({
+      outcome: 'PASS',
+      protectedIntegrity: {
+        ...PROTECTED_BODY_SCAN_BASELINE_HASHES,
+        [protectedPath]: 'f'.repeat(64),
+      },
+    });
+    assert.throws(
+      () => buildCheckRunPayload(tampered),
+      new RegExp(`Cannot accept outcome "PASS": protected Body Scanner SHA-256 integrity mismatch for ${protectedPath.replace('.', '\\.')}`),
+    );
+  }
+});
+
+test('rejects PASS when open critical or high security finding is present, allows resolved/low findings', () => {
+  const openHigh = makeValidAttestation({
+    outcome: 'PASS',
+    securityFindings: [{ severity: 'high', status: 'open', summary: 'Unresolved high issue' }],
+  });
+  assert.throws(() => validateAttestation(openHigh), /open critical\/high security finding/);
+
+  const resolvedHigh = makeValidAttestation({
+    outcome: 'PASS',
+    securityFindings: [
+      { severity: 'high', status: 'resolved', summary: 'Fixed and retested' },
+      { severity: 'low', status: 'open', summary: 'Minor hardening note' },
+    ],
+  });
+  const validated = validateAttestation(resolvedHigh);
+  assert.equal(validated.outcome, 'PASS');
+  assert.equal(validated.openBlockingFindingsCount, 0);
+});
+
+test('rejects stale or mismatched expectedHeadSha so a new push/rebase cannot inherit an older attestation', () => {
+  const attestation = makeValidAttestation({ headSha: STALE_SHA });
+  assert.throws(
+    () => buildCheckRunPayload(attestation, { expectedHeadSha: HEAD_SHA }),
+    /Stale or mismatched commit/,
+  );
+  assert.throws(
+    () => buildCheckRunPayload(attestation, { expectedHeadSha: 'not-a-sha' }),
+    /expectedHeadSha/,
+  );
+});
+
+test('rejects missing required fields across all 11 mandatory fields', () => {
+  assert.equal(REQUIRED_ATTESTATION_FIELDS.length, 11);
+  for (const field of REQUIRED_ATTESTATION_FIELDS) {
+    const partial = makeValidAttestation();
+    delete partial[field];
+    assert.throws(() => validateAttestation(partial), new RegExp(`missing required field "${field}"`));
+  }
+});
+
+test('rejects invalid values for prNumber, SHAs, changedFiles, checksExecuted, securityFindings, protectedIntegrity, evidenceDigest, outcome, verifierIdentity, and verifiedAt', () => {
+  const invalidCases = [
+    [{ prNumber: 0 }, /prNumber/],
+    [{ prNumber: -5 }, /prNumber/],
+    [{ prNumber: 1.5 }, /prNumber/],
+    [{ prNumber: '161' }, /prNumber/],
+    [{ headSha: 'ABCDEF'.repeat(6) + '1234' }, /headSha/],
+    [{ headSha: 'short' }, /headSha/],
+    [{ baseSha: 'g'.repeat(40) }, /baseSha/],
+    [{ changedFiles: [] }, /changedFiles/],
+    [{ changedFiles: ['../outside.txt'] }, /safe repository-relative path/],
+    [{ changedFiles: ['/etc/passwd'] }, /safe repository-relative path/],
+    [{ checksExecuted: [] }, /checksExecuted/],
+    [{ checksExecuted: [{ command: '', exitCode: 0, summary: 'ok' }] }, /command/],
+    [{ checksExecuted: [{ command: 'npm run lint', exitCode: '0', summary: 'ok' }] }, /exitCode/],
+    [{ securityFindings: 'none' }, /securityFindings/],
+    [{ securityFindings: [{ severity: 'blocker', status: 'open' }] }, /severity/],
+    [{ securityFindings: [{ severity: 'low', status: 'ignored' }] }, /status/],
+    [{ protectedIntegrity: { 'components/BodyScanExplorer.tsx': PROTECTED_BODY_SCAN_BASELINE_HASHES['components/BodyScanExplorer.tsx'] } }, /missing required protected file/],
+    [{ protectedIntegrity: { ...PROTECTED_BODY_SCAN_BASELINE_HASHES, 'components/BodyScanExplorer.tsx': 'not-sha256' } }, /64-character lowercase SHA-256/],
+    [{ evidenceDigest: 'https://public.example.test/evidence' }, /evidenceDigest/],
+    [{ evidenceDigest: 'short' }, /evidenceDigest/],
+    [{ outcome: 'SUCCESS' }, /outcome/],
+    [{ verifierIdentity: '  ' }, /verifierIdentity/],
+    [{ verifierIdentity: 'unknown' }, /verifierIdentity/],
+    [{ verifiedAt: '2026-12-01T16:15:00+00:00' }, /verifiedAt/],
+    [{ verifiedAt: '2026-02-30T16:15:00Z' }, /verifiedAt/],
+    [{ verifiedAt: 'not-a-timestamp' }, /verifiedAt/],
+  ];
+
+  for (const [patch, expectedPattern] of invalidCases) {
+    assert.throws(() => validateAttestation(makeValidAttestation(patch)), expectedPattern);
+  }
+
+  // Accepts valid structured private evidence reference
+  const privateRef = validateAttestation(
+    makeValidAttestation({ evidenceDigest: 'urn:healthcrest:evidence:pr-161:2026-12-01' }),
+  );
+  assert.equal(privateRef.evidenceDigest, 'urn:healthcrest:evidence:pr-161:2026-12-01');
+
+  // Rejects verifierIdentity equal to implementation author when guard is supplied
+  assert.throws(
+    () => validateAttestation(makeValidAttestation({ verifierIdentity: 'impl-agent-1' }), { implementationAuthor: 'IMPL-AGENT-1' }),
+    /independent of the implementation author/,
+  );
+
+  // Rejects accidentally embedded PEM/token material inside attestation fields
+  assert.throws(
+    () => validateAttestation(makeValidAttestation({
+      checksExecuted: [{ command: 'echo test', exitCode: 0, summary: 'leaked ghs_1234567890abcdef' }],
+    })),
+    /credential or private-key material/,
+  );
+});
+
+test('RS256 JWT signs valid header/claims, verifies cryptographically against ephemeral public key, and never leaks PEM', () => {
+  const fixedNowMs = Date.UTC(2026, 11, 1, 16, 20, 0);
+  const fixedNowSec = Math.floor(fixedNowMs / 1000);
+  const jwt = createAppJwt({
+    appId: '987654',
+    privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+    now: () => fixedNowMs,
+  });
+
+  const parts = jwt.split('.');
+  assert.equal(parts.length, 3);
+  const [headerB64, payloadB64, signatureB64] = parts;
+
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+  const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+
+  assert.deepEqual(header, { alg: 'RS256', typ: 'JWT' });
+  assert.equal(claims.iss, '987654');
+  assert.equal(claims.iat, fixedNowSec - 60);
+  assert.equal(claims.exp, claims.iat + MAX_JWT_LIFETIME_SECONDS);
+  assert.ok(claims.exp > claims.iat);
+  assert.ok(claims.exp <= claims.iat + 600);
+  assert.ok(claims.exp - claims.iat <= 540);
+
+  const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, 'utf8');
+  const signature = Buffer.from(signatureB64, 'base64url');
+
+  assert.equal(verify('RSA-SHA256', signingInput, EPHEMERAL_PUBLIC_KEY_PEM, signature), true);
+  assert.equal(verify('RSA-SHA256', signingInput, OTHER_PUBLIC_KEY_PEM, signature), false);
+  assert.equal(verify('RSA-SHA256', Buffer.from(`${headerB64}.${payloadB64}x`, 'utf8'), EPHEMERAL_PUBLIC_KEY_PEM, signature), false);
+
+  assert.equal(jwt.includes('PRIVATE KEY'), false);
+  assert.equal(jwt.includes(EPHEMERAL_PRIVATE_KEY_PEM.slice(30, 80)), false);
+
+  // Rejects lifetime over 9 minutes (540s)
+  assert.throws(
+    () => createAppJwt({ appId: '987654', privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM, lifetimeSeconds: 601 }),
+    /9 minutes max/,
+  );
+
+  // Invalid PEM throws sanitized error without leaking PEM text
+  const fakeBadSecret = '-----BEGIN PRIVATE KEY-----\nSUPER_SECRET_SENTINEL_MATERIAL\n-----END PRIVATE KEY-----';
+  assert.throws(
+    () => createAppJwt({ appId: '987654', privateKeyPem: fakeBadSecret }),
+    (error) => {
+      assert.match(error.message, /could not be parsed/);
+      assert.equal(error.message.includes('SUPER_SECRET_SENTINEL_MATERIAL'), false);
+      return true;
+    },
+  );
+});
+
+test('loadVerifierCredentials enforces external-only key path and rejects keys inside the repository', async () => {
+  const insideRepoPath = path.join(REPO_ROOT, 'fake-verifier-key.pem');
+  await assert.rejects(
+    loadVerifierCredentials({
+      VERIFIER_GITHUB_APP_ID: '123456',
+      VERIFIER_GITHUB_INSTALLATION_ID: '654321',
+      VERIFIER_GITHUB_PRIVATE_KEY_FILE: insideRepoPath,
+    }, { repoRoot: REPO_ROOT }),
+    /Refusing to read VERIFIER_GITHUB_PRIVATE_KEY_FILE from inside the repository/,
+  );
+
+  await assert.rejects(
+    loadVerifierCredentials({
+      VERIFIER_GITHUB_APP_ID: '123456',
+      VERIFIER_GITHUB_INSTALLATION_ID: '654321',
+      VERIFIER_GITHUB_PRIVATE_KEY_FILE: './relative-key.pem',
+    }, { repoRoot: REPO_ROOT }),
+    /must be an absolute path/,
+  );
+
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'hc-verifier-key-test-'));
+  try {
+    const externalKeyPath = path.join(tmpDir, 'ephemeral-test-app.pem');
+    await writeFile(externalKeyPath, EPHEMERAL_PRIVATE_KEY_PEM, { mode: 0o600 });
+
+    const creds = await loadVerifierCredentials({
+      VERIFIER_GITHUB_APP_ID: '123456',
+      VERIFIER_GITHUB_INSTALLATION_ID: '654321',
+      VERIFIER_GITHUB_PRIVATE_KEY_FILE: externalKeyPath,
+    }, { repoRoot: REPO_ROOT });
+    assert.equal(creds.appId, '123456');
+    assert.equal(creds.installationId, '654321');
+    assert.equal(creds.privateKeyPem, EPHEMERAL_PRIVATE_KEY_PEM);
+
+    // Rejects ambiguous both-set configuration
+    await assert.rejects(
+      loadVerifierCredentials({
+        VERIFIER_GITHUB_APP_ID: '123456',
+        VERIFIER_GITHUB_INSTALLATION_ID: '654321',
+        VERIFIER_GITHUB_PRIVATE_KEY_FILE: externalKeyPath,
+        VERIFIER_GITHUB_PRIVATE_KEY_PEM: EPHEMERAL_PRIVATE_KEY_PEM,
+      }, { repoRoot: REPO_ROOT }),
+      /not both/,
+    );
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishCheckRun exchanges RS256 JWT for scoped installation token and posts commit-bound Check Run without leaking secrets', async () => {
+  const requests = [];
+  const syntheticInstallToken = 'ghs_SyntheticInstallationTokenForUnitTestOnly12345';
+
+  const result = await publishCheckRun({
+    attestation: makeValidAttestation(),
+    repository: 'ChrisTso77/Healthcrest-app',
+    expectedHeadSha: HEAD_SHA,
+    credentials: {
+      appId: '777111',
+      installationId: '888222',
+      privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+    },
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      if (url.endsWith('/app/installations/888222/access_tokens')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ token: syntheticInstallToken, expires_at: '2026-12-01T17:15:00Z' }),
+        };
+      }
+      if (url.endsWith('/repos/ChrisTso77/Healthcrest-app/check-runs')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ id: 424242, html_url: 'https://github.com/ChrisTso77/Healthcrest-app/runs/424242' }),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  });
+
+  assert.equal(requests.length, 2);
+
+  // 1. Installation token exchange request
+  const tokenReq = requests[0];
+  assert.equal(tokenReq.options.method, 'POST');
+  assert.equal(tokenReq.options.redirect, 'error');
+  assert.match(tokenReq.options.headers.Authorization, /^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+  const jwt = tokenReq.options.headers.Authorization.slice('Bearer '.length);
+  const [h, p, s] = jwt.split('.');
+  assert.equal(verify('RSA-SHA256', Buffer.from(`${h}.${p}`), EPHEMERAL_PUBLIC_KEY_PEM, Buffer.from(s, 'base64url')), true);
+  assert.deepEqual(JSON.parse(tokenReq.options.body), {
+    repositories: ['Healthcrest-app'],
+    permissions: { checks: 'write' },
+  });
+
+  // 2. Check Run creation request
+  const checkReq = requests[1];
+  assert.equal(checkReq.options.method, 'POST');
+  assert.equal(checkReq.options.redirect, 'error');
+  assert.equal(checkReq.options.headers.Authorization, `Bearer ${syntheticInstallToken}`);
+  const checkBody = JSON.parse(checkReq.options.body);
+  assert.equal(checkBody.name, 'Independent Verifier Gate');
+  assert.equal(checkBody.head_sha, HEAD_SHA);
+  assert.equal(checkBody.conclusion, 'success');
+
+  // 3. Result contains zero key/token material
+  const serializedResult = JSON.stringify(result);
+  assert.equal(result.dryRun, false);
+  assert.equal(result.checkRunId, 424242);
+  assert.equal(result.conclusion, 'success');
+  assert.equal(serializedResult.includes(syntheticInstallToken), false);
+  assert.equal(serializedResult.includes('PRIVATE KEY'), false);
+  assert.equal(serializedResult.includes(jwt), false);
+});
+
+test('GitHub API rejections fail closed and redact sensitive material', async () => {
+  await assert.rejects(
+    exchangeInstallationToken({
+      appId: '777111',
+      installationId: '888222',
+      privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+      fetchImpl: async () => ({ ok: false, status: 401 }),
+    }),
+    (error) => {
+      assert.match(error.message, /HTTP 401/);
+      assert.equal(error.message.includes('PRIVATE KEY'), false);
+      return true;
+    },
+  );
+
+  const redacted = redactSensitiveText(
+    `Error with ${EPHEMERAL_PRIVATE_KEY_PEM} and token ghs_TestSecretToken123456 and Bearer aaaaaaaaaa.bbbbbbbbbb.cccccccccc`,
+  );
+  assert.equal(redacted.includes('PRIVATE KEY-----'), false);
+  assert.equal(redacted.includes('ghs_TestSecretToken123456'), false);
+  assert.equal(redacted.includes('aaaaaaaaaa.bbbbbbbbbb.cccccccccc'), false);
+  assert.match(redacted, /\[REDACTED_PRIVATE_KEY\]/);
+  assert.match(redacted, /\[REDACTED_GITHUB_TOKEN\]/);
+  assert.match(redacted, /Bearer \[REDACTED_JWT\]/);
+});
+
+test('parseCliArgs parses flags cleanly and rejects unknown flags', () => {
+  const parsed = parseCliArgs([
+    '--attestation', '/tmp/att.json',
+    '--expected-head-sha', HEAD_SHA,
+    '--reject-author', 'impl-bot',
+    '--dry-run',
+  ]);
+  assert.deepEqual(parsed, {
+    attestationPath: '/tmp/att.json',
+    repository: null,
+    expectedHeadSha: HEAD_SHA,
+    implementationAuthor: 'impl-bot',
+    dryRun: true,
+    help: false,
+  });
+  assert.throws(() => parseCliArgs(['--unknown-flag']), /Unknown CLI option/);
+});
+
+test('CLI --dry-run executes end-to-end with synthetic fixture without requiring credentials and enforces --expected-head-sha', async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'hc-verifier-cli-test-'));
+  try {
+    const fixturePath = path.join(tmpDir, 'attestation.json');
+    await writeFile(fixturePath, JSON.stringify(makeValidAttestation(), null, 2), 'utf8');
+
+    const stdout = execFileSync(
+      process.execPath,
+      [SCRIPT_PATH, '--attestation', fixturePath, '--expected-head-sha', HEAD_SHA, '--dry-run'],
+      {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH || '' },
+      },
+    );
+
+    const parsed = JSON.parse(stdout);
+    assert.equal(parsed.dryRun, true);
+    assert.equal(parsed.repository, 'ChrisTso77/Healthcrest-app');
+    assert.equal(parsed.checkRunName, 'Independent Verifier Gate');
+    assert.equal(parsed.headSha, HEAD_SHA);
+    assert.equal(parsed.conclusion, 'success');
+    assert.equal(parsed.payload.name, 'Independent Verifier Gate');
+    assert.equal(parsed.payload.head_sha, HEAD_SHA);
+    assert.equal(stdout.includes('PRIVATE KEY'), false);
+
+    // Negative CLI check: stale/mismatched --expected-head-sha exits non-zero
+    assert.throws(
+      () => execFileSync(
+        process.execPath,
+        [SCRIPT_PATH, '--attestation', fixturePath, '--expected-head-sha', STALE_SHA, '--dry-run'],
+        {
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: { PATH: process.env.PATH || '' },
+        },
+      ),
+      (err) => err.status === 1 && /Stale or mismatched commit/.test(String(err.stderr)),
+    );
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+});
