@@ -1,11 +1,14 @@
-/* Approved public-site palette. The Explorer's slate theme stays independent. */
+/* Approved public-site palette. Explorer V2 (.ev2) and legacy slate Explorer themes stay independent. */
 .hc-landing {
   --hc-ink: #183b2d;
   --hc-muted: #506455;
   --hc-paper: #f8f7f0;
   --hc-surface: #fffef9;
+  --hc-surface-soft: #eff2e6;
   --hc-surface-muted: #eaf0de;
   --hc-border: #d4dcc7;
+  --hc-border-subtle: #dce1d3;
+  --hc-border-strong: #7c906b;
   --hc-primary: #234e37;
   --hc-primary-hover: #315e43;
   --hc-on-primary: #fff;
@@ -19,6 +22,10 @@
   --hc-focus-width: 3px;
   --hc-focus-offset: 3px;
   --hc-focus-offset-wide: 5px;
+  --hc-radius-sm: 10px;
+  --hc-radius-md: 14px;
+  --hc-radius-lg: 18px;
+  --hc-radius-pill: 999px;
 }
 
 /* A brighter ring is easier to see against the existing forest-green surfaces. */

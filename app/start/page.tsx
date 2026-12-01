@@ -61,7 +61,7 @@ export default async function StartPage({ searchParams }: {
         </form>
 
         {topic && guide && (
-          <section id="your-starting-point" aria-labelledby="journey-result-title" className="hc-journey-result">
+          <section id="your-starting-point" tabIndex={-1} aria-labelledby="journey-result-title" className="hc-journey-result">
             <span className="hc-eyebrow">{topic.label} · {context.label}</span>
             <h2 id="journey-result-title">Your {topic.label.toLowerCase()} starting point</h2>
             <p className="hc-journey-goal">{guide.goal}</p>
@@ -86,8 +86,8 @@ export default async function StartPage({ searchParams }: {
                 <Link href={journeyPlannerHref(topic.key, constraint)} prefetch={false} className="hc-text-link">Adapt my {topic.label.toLowerCase()} idea</Link>
               </li>
             </ol>
-            <p><a href={guide.sourceUrl} className="hc-text-link">{guide.sourceLabel}</a>. Source checked <time dateTime="2026-10-28">28 October 2026</time>.</p>
-            {topic.key === 'Sleep' && constraint === 'routine' && <p>For shift work, also read <a href="https://www.hse.gov.uk/humanfactors/topics/shift-workers.htm" className="hc-text-link">HSE guidance for shift workers</a>. Plan around your main sleep period and seek support for persistent sleep problems or fatigue.</p>}
+            <p><a href={guide.sourceUrl} rel="noopener noreferrer" className="hc-text-link">{guide.sourceLabel}</a>. Source checked <time dateTime="2026-10-28">28 October 2026</time>.</p>
+            {topic.key === 'Sleep' && constraint === 'routine' && <p>For shift work, also read <a href="https://www.hse.gov.uk/humanfactors/topics/shift-workers.htm" rel="noopener noreferrer" className="hc-text-link">HSE guidance for shift workers</a>. Plan around your main sleep period and seek support for persistent sleep problems or fatigue.</p>}
             {topic.key === 'Stress' && <UrgentSupport />}
           </section>
         )}

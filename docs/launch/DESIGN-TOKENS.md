@@ -2,19 +2,21 @@
 
 The first migration preserves the approved palette, type, spacing and layout. It changes keyboard focus on two dark sections to an existing brighter palette colour. No brand redesign or new assets are introduced.
 
-`app/design-tokens.css`, imported once from globals.css, scopes tokens to `.hc-landing`. This includes the homepage, Start, Learn, practical guides, habit planner and shared public chrome. The Explorer's slate theme and measurement dialog remain independent.
+`app/design-tokens.css`, imported once from globals.css, scopes tokens to `.hc-landing`. This includes the homepage, Start, Learn, practical guides, editorial learning library preview, habit planner and shared public chrome. The default `/engine` Explorer V2 (`.ev2`), the legacy slate Explorer and the measurement dialog remain independent.
 
 | Role / token suffix (`--hc-`) | Existing value |
 | --- | --- |
 | ink / muted / paper | #183b2d / #506455 / #f8f7f0 |
-| surface / surface-muted / border | #fffef9 / #eaf0de / #d4dcc7 |
+| surface / surface-soft / surface-muted | #fffef9 / #eff2e6 / #eaf0de |
+| border / border-subtle / border-strong | #d4dcc7 / #dce1d3 / #7c906b |
 | primary / primary-hover / on-primary | #234e37 / #315e43 / #fff |
 | accent-soft / accent-soft-hover / on-accent-soft | #d2e7b5 / #e1efcd / #173b2d |
 | dark-surface / on-dark | #11372b / #edf2e7 |
 | focus-ring / focus-ring-on-dark | #648c44 / #c3d99f |
 | focus-width / focus-offset / focus-offset-wide | 3px / 3px / 5px |
+| radius-sm / radius-md / radius-lg / radius-pill | 10px / 14px / 18px / 999px |
 
-Landing, next-step, Learn, guide and Start CSS consume the repeated values. White input surfaces, explicit black/white print rules, SVG artwork, status colours, local borders, radii, spacing and typography retain their previous definitions. This is a bounded first migration, not a complete design system.
+Landing, next-step, Learn, guide, editorial library and Start CSS consume the shared surface, border, radius and focus tokens. White input surfaces, explicit black/white print rules, SVG artwork, status colours, pillar card tints, spacing and typography retain their local definitions.
 
 `.hc-preview` and `.hc-plan-guidance` override the inherited `--hc-focus-ring` with `--hc-focus-ring-on-dark`. Current interactive descendants sit on the dark section background. Future nested light cards need an explicit light focus context and rendered checks. The pale colour was already used for planner evidence focus. The former dark-section ring measured about 3.35:1; the brighter treatment is an enhancement rather than a claimed contrast failure.
 
