@@ -10,6 +10,7 @@ test('production context rejects /learn/tools with 404 even when preview flag is
   const response = await request.get('http://127.0.0.1:3101/learn/tools');
   expect(response.status()).toBe(404);
   const body = await response.text();
+  expect(body).not.toContain('Interactive learning tools preview');
   expect(body).not.toContain('Planner If–Then Obstacle Support');
   expect(body).not.toContain('Weekly Movement Mix Translator');
   expect(body).not.toContain('Shift-Friendly Sleep Timeline');

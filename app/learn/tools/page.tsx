@@ -13,13 +13,21 @@ import './tools.css';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Interactive learning tools preview | Healthcrest',
-  description:
-    'Unpublished editorial preview of four interactive educational prototypes pending independent clinical review.',
-  alternates: { canonical: null },
-  robots: { index: false, follow: false, nocache: true },
-};
+export function generateMetadata(): Metadata {
+  if (!editorialPreviewEnabled()) {
+    return {
+      title: 'Page not found | Healthcrest',
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
+    title: 'Interactive learning tools preview | Healthcrest',
+    description:
+      'Unpublished editorial preview of four interactive educational prototypes pending independent clinical review.',
+    alternates: { canonical: null },
+    robots: { index: false, follow: false, nocache: true },
+  };
+}
 
 export default function InteractiveToolsPreviewPage() {
   if (!editorialPreviewEnabled()) {
