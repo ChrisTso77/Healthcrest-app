@@ -34,6 +34,7 @@ export function SiteFooter() {
         <p>OPTIMISING HEALTH</p>
         <nav aria-label="Footer navigation">
           <PlannerSafeLink href="/start" prefetch={false}>Start here</PlannerSafeLink>
+          <PlannerSafeLink href="/learn/tools" prefetch={false}>Interactive tools</PlannerSafeLink>
           <PlannerSafeLink href="/about" prefetch={false}>About &amp; sources</PlannerSafeLink>
           <PlannerSafeLink href="/contact" prefetch={false}>Contact</PlannerSafeLink>
           <PlannerSafeLink href="/storage" prefetch={false}>Browser storage</PlannerSafeLink>

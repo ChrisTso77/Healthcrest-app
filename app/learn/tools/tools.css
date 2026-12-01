@@ -867,3 +867,23 @@
     border: 2px solid CanvasText;
   }
 }
+
+a.hc-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.hc-tools-source-list {
+  display: grid;
+  gap: 12px;
+  padding-left: 20px;
+  line-height: 1.65;
+}
+
+.hc-tools-source-list a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

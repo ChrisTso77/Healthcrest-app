@@ -32,7 +32,7 @@ export function ShiftSleepTimeline() {
       className="hc-tool-card"
     >
       <div className="hc-tool-header">
-        <span className="hc-tool-badge">Prototype 3 · Sleep</span>
+        <span className="hc-tool-badge">Tool 3 · Sleep</span>
         <h2 id="sleep-heading">Shift-Friendly Sleep Timeline</h2>
         <p className="hc-tool-lead">
           Map illustrative routine cues around whenever your main rest window actually happens —
@@ -42,10 +42,12 @@ export function ShiftSleepTimeline() {
 
       <div className="hc-tool-disclaimer" role="note" aria-label="Sleep timeline scope and limits">
         <p>
-          <strong>Adult routine-planning illustration only (not for under-18s).</strong> This tool
-          organises everyday wind-down and household cues relative to your chosen rest window. It is{' '}
-          <strong>not</strong> a circadian phase-shift calculator, bright-light therapy schedule,
-          melatonin or supplement timing tool, or CBT-I sleep-restriction window.
+          <strong>Adult routine-planning illustration only (not for under-18s).</strong> Children
+          aged 6–12 generally need 9–12 hours of sleep and teenagers aged 13–18 generally need 8–10
+          hours per NHS guidance. This tool organises everyday wind-down and household cues relative
+          to your chosen rest window. It is <strong>not</strong> a circadian phase-shift calculator,
+          bright-light therapy schedule, melatonin or supplement timing tool, or CBT-I
+          sleep-restriction window.
         </p>
       </div>
 
