@@ -12,7 +12,6 @@ export function GuidePrintControl() {
   }
   return (
     <div className="hc-guide-print-controls">
-      <noscript><style>{'.hc-guide-print-controls { display: none; }'}</style></noscript>
       <button type="button" onClick={print} aria-describedby={id + '-help'}>Print this guide</button>
       <p id={id + '-help'}>Print the full guide with its sources. Choose a printer or Save as PDF if your browser offers it.</p>
       {error && <p role="status">{error}</p>}
