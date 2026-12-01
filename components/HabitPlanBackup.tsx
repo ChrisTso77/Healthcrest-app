@@ -43,7 +43,7 @@ export function HabitPlanBackup({ drafts, onDownload, onImport, onStatus }: {
       setReading(false);
       if (!saved) {
         if (fileInput.current) fileInput.current.value = '';
-        onStatus('That file is not a compatible Healthcrest backup. Your page edits and saved copy are unchanged.');
+        onStatus('That file is not a compatible Healthcrest backup. Your page edits are unchanged.');
         return;
       }
       setCandidate({ saved, name: file.name.slice(0, 180) + (file.name.length > 180 ? '…' : ''), revision: request });
@@ -52,7 +52,7 @@ export function HabitPlanBackup({ drafts, onDownload, onImport, onStatus }: {
       if (request !== sequence.current) return;
       setReading(false);
       if (fileInput.current) fileInput.current.value = '';
-      onStatus('The backup could not be read. Your page edits and saved copy are unchanged.');
+      onStatus('The backup could not be read. Your page edits are unchanged.');
     }
   }
 
@@ -61,7 +61,7 @@ export function HabitPlanBackup({ drafts, onDownload, onImport, onStatus }: {
     setReading(false);
     setCandidate(null);
     if (fileInput.current) fileInput.current.value = '';
-    onStatus('Backup import cancelled. Your page edits and saved copy are unchanged.');
+    onStatus('Backup import cancelled. Your page edits are unchanged.');
     fileInput.current?.focus();
   }
 
@@ -80,8 +80,8 @@ export function HabitPlanBackup({ drafts, onDownload, onImport, onStatus }: {
   return (
     <section id="plan-backup-controls" tabIndex={-1} aria-labelledby={id + '-title'} className="hc-plan-backup">
       <h3 id={id + '-title'}>Keep a backup or move your plan</h3>
-      <p>Download a backup of the current page drafts, notes and current weeks for all four pillars. You can choose that file in the planner on another device. This is a manual transfer; plans do not sync automatically.</p>
-      <p>The backup contains your notes and is not encrypted by Healthcrest. Keep it somewhere suitable for the personal information you include. Deleting a saved browser draft does not delete this file.</p>
+      <p>Download a JSON backup of your current page drafts, notes and current weeks for all four pillars. Plans stay in page memory only and are not saved in browser storage or synced automatically. You can choose that file in the planner later on this or another device.</p>
+      <p>The backup contains your notes and is not encrypted by Healthcrest. It is a user-managed file; keep it somewhere suitable for the personal information you include. Removing a legacy browser copy does not delete this file.</p>
       <button type="button" onClick={onDownload}>Download all-pillar backup</button>
       <div className="hc-backup-file">
         <label htmlFor={id + '-file'}>Choose a Healthcrest backup</label>
@@ -94,11 +94,11 @@ export function HabitPlanBackup({ drafts, onDownload, onImport, onStatus }: {
         <h4 id={id + '-preview-title'} tabIndex={-1} ref={previewHeading}>Review this backup</h4>
         <p className="hc-backup-filename">File: {candidate.name}</p>
         <p>Contains four pillar drafts and {Object.values(candidate.saved.drafts).filter(draft => draft.week !== null).length} current seven-day plans. Opens with {names[candidate.saved.selected]} selected.</p>
-        <p>Using this backup replaces all four drafts, notes and current weeks on this page. Your saved browser copy stays as it is until you choose Save on this device. Download a backup of your current page first if you want to keep it.</p>
+        <p>Using this backup replaces all four drafts, notes and current weeks currently in page memory. Importing does not write to browser storage or upload the file. Download a backup of your current page first if you want to keep it.</p>
         <p className="hc-backup-change-count">{comparison.filter(item => item.changes.length > 0).length} of 4 pillar drafts differ from this page.</p>
         <details key={candidate.revision} className="hc-backup-compare">
           <summary>Compare the backup with this page</summary>
-          <p>This compares the backup with your current page edits, including text and spacing. It does not check the separately saved browser copy or tell which copy is newer.</p>
+          <p>This compares the backup with your current page edits, including text and spacing. It does not check any legacy browser copy or tell which copy is newer.</p>
           <p>Daily notes, reflection notes and weekly reviews are not repeated here. If they differ, the changed part is listed.</p>
           {comparison.map(({ pillar, changes }) => <article key={pillar} aria-labelledby={id + '-compare-' + pillar}>
             <h5 id={id + '-compare-' + pillar}>{names[pillar]}</h5>

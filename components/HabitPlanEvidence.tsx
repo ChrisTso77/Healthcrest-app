@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PlannerSafeLink } from '@/components/PlannerNavigationGuard';
 import { guideForPillar, GUIDE_SOURCE_CHECKED_ON } from '@/lib/education/learningGuides';
 import type { HabitPillar } from '@/lib/education/habitDraft';
 
@@ -11,7 +11,7 @@ export function HabitPlanEvidence({ pillar, actionId }: { pillar: HabitPillar; a
     <section id="habit-plan-evidence" tabIndex={-1} aria-labelledby="habit-plan-evidence-title" className="hc-plan-evidence">
       <h3 id="habit-plan-evidence-title">Evidence for your next step</h3>
       <p>{guide.audience}</p>
-      <Link href={'/learn/' + guide.slug} prefetch={false} className="hc-text-link">Read the practical {guide.topicLabel.toLowerCase()} guide</Link>
+      <PlannerSafeLink href={'/learn/' + guide.slug} prefetch={false} className="hc-text-link">Read the practical {guide.topicLabel.toLowerCase()} guide</PlannerSafeLink>
       {perspective && sources.length > 0 && <details key={pillar}>
         <summary>Compare an international perspective</summary>
         <div className="hc-plan-evidence-content">

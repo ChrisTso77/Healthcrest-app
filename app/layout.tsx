@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import "./globals.css";
 import { pageMetadata, SITE_URL, SITE_DESCRIPTION, WEBSITE_SCHEMA } from "@/lib/siteMetadata";
 import { MeasurementProvider } from '@/components/MeasurementProvider';
+import { PlannerNavigationGuardProvider } from '@/components/PlannerNavigationGuard';
 import { deploymentAllowsMeasurement } from '@/lib/privacy/measurement';
 import { CSP_NONCE_HEADER } from '@/lib/security/csp';
 
@@ -29,7 +30,9 @@ export default async function RootLayout({
       <body>
         <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_SCHEMA).replace(/</g, '\\u003c') }} />
         <MeasurementProvider enabled={deploymentAllowsMeasurement(process.env.HEALTHCREST_TELEMETRY_ENABLED, process.env.VERCEL_ENV)}>
-          {children}
+          <PlannerNavigationGuardProvider>
+            {children}
+          </PlannerNavigationGuardProvider>
         </MeasurementProvider>
       </body>
     </html>

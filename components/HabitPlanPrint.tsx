@@ -9,7 +9,7 @@ export function HabitPlanPrint({ label, draft }: { label: string; draft: HabitDr
     <section className="hc-plan-print" aria-label="Printable habit plan">
       <h1>Healthcrest — My habit plan</h1>
       <p><strong>Pillar: {label}</strong></p>
-      <p>Current page copy for this pillar only. Printing does not save or update the browser copy.</p>
+      <p>Current page copy for this pillar only. Plans stay in page memory only and are not saved in browser storage.</p>
       <section className="hc-print-block">
         <h2>My next step draft</h2>
         <p><strong>One manageable action:</strong></p>

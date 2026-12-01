@@ -38,6 +38,8 @@ describe('finite generic calendar check-ins', () => {
   test('uses only fixed generic content and the public restore URL', () => {
     const text = unfold(habitCheckInCalendar('2026-10-28', '09:00', stamp));
     expect(text.match(/^URL:https:\/\/www.healthcrest.uk\/next-step#return-to-plan$/gm)).toHaveLength(7);
+    expect(text).toContain('open your habit plan backup');
+    expect(text).not.toContain('restore your saved plan');
     expect(text).not.toMatch(/\?pillar=|\?idea=|Fitness|Nutrition|Sleep|Stress|LOCATION:|mailto:|javascript:/);
     expect(text).not.toContain('DESCRIPTION:Read');
     expect(text.match(/^TRANSP:TRANSPARENT$/gm)).toHaveLength(7);

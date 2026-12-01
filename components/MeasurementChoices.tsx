@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PlannerSafeLink } from '@/components/PlannerNavigationGuard';
 import { useState, type FormEvent } from 'react';
 import { useMeasurementEnabled } from '@/components/MeasurementProvider';
 import { parseMeasurementChoice } from '@/lib/privacy/measurement';
@@ -9,7 +9,7 @@ import { saveMeasurementChoice, useMeasurementSnapshot } from '@/lib/privacy/mea
 export function MeasurementNotice() {
   const enabled = useMeasurementEnabled();
   if (!enabled) return null;
-  return <p className="hc-measurement-notice">Optional measurement is your choice. <Link href="/privacy" prefetch={false}>Choose your privacy settings</Link>.</p>;
+  return <p className="hc-measurement-notice">Optional measurement is your choice. <PlannerSafeLink href="/privacy" prefetch={false}>Choose your privacy settings</PlannerSafeLink>.</p>;
 }
 
 export function MeasurementChoices() {
@@ -51,7 +51,7 @@ export function MeasurementChoices() {
         </div>
       </form>
       <p role="status">{status || (signal ? 'Optional measurement is off because of your browser setting.' : choice ? 'Saved on this browser: usage statistics ' + (choice.analytics ? 'allowed' : 'off') + '; performance measurement ' + (choice.performance ? 'allowed' : 'off') + '.' : 'No permission saved. Optional measurement is off.')}</p>
-      <p>Permission expires after 180 days. Return here to change or withdraw it. Your saved habit drafts are separate and are not changed by these controls.</p>
+      <p>Permission expires after 180 days. Return here to change or withdraw it. Habit planner drafts and any legacy browser copies are separate and are not changed by these controls.</p>
       <noscript><p>These choices need JavaScript. With JavaScript disabled, optional measurement does not run.</p></noscript>
     </section>
   );

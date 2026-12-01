@@ -3,7 +3,7 @@
 import { HabitSelectionMark } from '@/components/HabitSelectionMark';
 
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
+import { PlannerSafeLink, usePlannerDirtyGuard } from '@/components/PlannerNavigationGuard';
 import { HabitDraftOverview } from '@/components/HabitDraftOverview';
 import { HabitPlanEvidence } from '@/components/HabitPlanEvidence';
 import { HabitPlanBackup } from '@/components/HabitPlanBackup';
@@ -44,7 +44,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   initialPillar: HabitPillar; initialAction?: string; initialGuideSource?: { title: string; href: string };
 }) {
   const ready = useSyncExternalStore(subscribeToReadiness, clientReady, serverReady);
-  const removeError = 'The saved plan could not be removed in this browser. Your current edits are unchanged.';
+  const removeError = 'The legacy browser copy could not be removed in this browser. Your current edits are unchanged.';
   const [selected, setSelected] = useState<HabitPillar>(initialPillar);
   const [drafts, setDrafts] = useState(() => {
     const initial = initialDrafts();
@@ -66,24 +66,12 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   const guide = PILLAR_GUIDES[selected];
   const draft = drafts[selected];
 
+  usePlannerDirtyGuard(unsavedChanges);
+
   function update<K extends keyof Draft>(field: K, value: Draft[K]) {
     setDrafts(current => ({ ...current, [selected]: { ...current[selected], [field]: value } }));
     setStatus('');
     setUnsavedChanges(true);
-  }
-
-  function saveDraft() {
-    setRestoreRequest(null);
-    setConfirmRemove(false);
-    try {
-      const raw = JSON.stringify({ version: 3, selected, drafts });
-      if (!parseSavedHabitDraft(raw)) throw new Error('Invalid draft');
-      window.localStorage.setItem(HABIT_DRAFT_KEY, raw);
-      setUnsavedChanges(false);
-      setStatus('Saved draft on this device. Save again after making changes.');
-    } catch {
-      setStatus('Saving is unavailable in this browser. You can download your plan instead.');
-    }
   }
 
   function focusRestore(origin: RestoreOrigin, showError = false) {
@@ -108,7 +96,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
     try {
       const saved = parseSavedHabitDraft(window.localStorage.getItem(HABIT_DRAFT_KEY));
       if (!saved) {
-        const message = 'No compatible saved draft was found. Your current edits are unchanged.';
+        const message = 'No compatible legacy saved copy was found in this browser. Your current edits are unchanged.';
         setStatus(message);
         setRestoreRequest({ origin, stage: 'error', message });
         focusRestore(origin, true);
@@ -126,9 +114,9 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
         target?.scrollIntoView({ block: 'start' });
       });
       else focusRestore(origin);
-      setStatus('Saved draft restored, including your drafts for all four pillars.');
+      setStatus('Legacy browser copy restored into page memory for all four pillars. Export a JSON backup if you want to keep it; Healthcrest no longer saves drafts in browser storage.');
     } catch {
-      const message = 'Saved drafts are unavailable in this browser. Your current edits are unchanged.';
+      const message = 'Legacy browser copies are unavailable in this browser. Your current edits are unchanged.';
       setStatus(message);
       setRestoreRequest({ origin, stage: 'error', message });
       focusRestore(origin, true);
@@ -139,7 +127,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
     if (restoreRequest?.origin !== origin) return null;
     if (restoreRequest.stage === 'error') return <p id={id + '-restore-' + origin + '-error'} className="hc-plan-restore-error">{restoreRequest.message}</p>;
     return <div id={id + '-restore-' + origin} role="group" aria-label="Restore confirmation" className="hc-plan-restore-confirmation">
-      <p id={id + '-restore-' + origin + '-scope'}>Restoring replaces the drafts, notes and seven-day check-ins currently on this page for all four habits with the saved copy. Save or download a backup first if you want to keep these page edits.</p>
+      <p id={id + '-restore-' + origin + '-scope'}>Restoring replaces the drafts, notes and seven-day check-ins currently in page memory for all four habits with your legacy browser copy. Export a JSON backup first if you want to keep these page edits.</p>
       <div className="hc-plan-save-actions">
         <button type="button" ref={keepEditsButton} onClick={() => {
           setRestoreRequest(null);
@@ -156,9 +144,9 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
     setPlanRevision(current => current + 1);
     setDrafts(saved.drafts);
     setSelected(saved.selected);
-    setUnsavedChanges(true);
+    setUnsavedChanges(false);
     setRestoreRequest(null);
-    setStatus('Backup imported into this page. Choose Save on this device to keep it in this browser.');
+    setStatus('Backup imported into page memory. Export a new JSON backup after making changes; Healthcrest does not save plans in browser storage.');
     requestAnimationFrame(() => {
       const target = saved.drafts[saved.selected].week
         ? document.getElementById('seven-day-plan')
@@ -169,9 +157,12 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function downloadBackup() {
+    setRestoreRequest(null);
+    setConfirmRemove(false);
     try {
       downloadHabitBackup({ version: 3, selected, drafts });
-      setStatus('Backup download started for all four pillars. This does not save your browser draft.');
+      setUnsavedChanges(false);
+      setStatus('All-pillar JSON backup download started. This unencrypted file is user-managed and is not saved in browser storage.');
     } catch {
       setStatus('Backup download is unavailable in this browser. Your page edits are unchanged; you can try the text download or printing.');
     }
@@ -182,16 +173,16 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
     setDrafts(current => ({ ...current, [selected]: { ...current[selected], action: week.action, cue: week.cue, support: week.support, week } }));
     setUnsavedChanges(true);
     setRestoreRequest(null);
-    setStatus('New week started on this page. Choose Save on this device to keep it in this browser.');
+    setStatus('New week started in page memory. Download an all-pillar JSON backup to keep it.');
   }
 
-  function removeSavedDraft() {
+  function removeLegacyDraft() {
     if (!confirmRemove) return;
     try {
       window.localStorage.removeItem(HABIT_DRAFT_KEY);
       setUnsavedChanges(true);
       setConfirmRemove(false);
-      setStatus('Saved plan removed from this browser. Your current edits are unchanged.');
+      setStatus('Legacy browser copy removed from this browser. Your current edits are unchanged.');
       requestAnimationFrame(() => removeButton.current?.focus());
     } catch {
       setStatus(removeError);
@@ -231,32 +222,44 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
       'This is my chosen habit idea, not a prescription generated from Habit Explorer settings.',
       'General educational information for adults. Adapt to health, ability and circumstances alongside appropriate clinical care.',
     ].join('\n');
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'healthcrest-next-step.txt';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus('Plan download started. Your browser may ask where to save it.');
+    let url: string | undefined;
+    let link: HTMLAnchorElement | undefined;
+    try {
+      url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      link = document.createElement('a');
+      link.href = url;
+      link.download = 'healthcrest-next-step.txt';
+      document.body.appendChild(link);
+      link.click();
+      setStatus('Plan download started. Your browser may ask where to save it.');
+    } catch {
+      setStatus('Plan download is unavailable in this browser. Your page edits are unchanged; you can try printing instead.');
+    } finally {
+      link?.remove();
+      if (url) {
+        const downloadUrl = url;
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      }
+    }
   }
 
   return (
     <fieldset className="hc-plan" disabled={!ready} aria-label="Habit planner" aria-busy={!ready}>
-      <noscript><p className="hc-model-note">Enable JavaScript to switch pillars and download a plan. Seven-day check-ins and saving also need JavaScript. You can still read the starter idea and guidance below.</p></noscript>
+      <noscript><p className="hc-model-note">Enable JavaScript to switch pillars and download a plan. Seven-day check-ins and JSON backups also need JavaScript. You can still read the starter idea and guidance below.</p></noscript>
       <section id="return-to-plan" tabIndex={-1} aria-labelledby={id + '-return-title'} className="hc-plan-return">
         <h2 id={id + '-return-title'}>Return to your plan</h2>
-        <p>Choose Restore my plan to read the saved copy on this device and open its selected week. Restoring replaces the drafts currently on this page. Plans stay in this browser and do not sync between devices.</p>
+        <p>Plans stay in page memory only and are not saved in browser storage or synced between devices. Import a Healthcrest JSON backup below to continue your plan, or restore a legacy saved copy if you saved one in an earlier version of this browser.</p>
         <div className="hc-plan-return-actions">
+          <a href="#plan-backup-controls">Import a JSON backup</a>
           <button type="button" ref={returnButton} onClick={() => requestRestore('return')}
             aria-expanded={restoreRequest?.origin === 'return' && restoreRequest.stage === 'confirm'}
             aria-controls={restoreRequest?.origin === 'return' && restoreRequest.stage === 'confirm' ? id + '-restore-return' : undefined}
-            aria-describedby={restoreRequest?.origin === 'return' && restoreRequest.stage === 'error' ? id + '-restore-return-error' : undefined}>Restore my plan</button>
+            aria-describedby={restoreRequest?.origin === 'return' && restoreRequest.stage === 'error' ? id + '-restore-return-error' : undefined}>Restore legacy saved copy</button>
           {restorePrompt('return')}
           <a href="#seven-day-plan">Go to the current week on this page</a>
         </div>
-        <p className="hc-plan-unsaved" aria-live="polite">{unsavedChanges ? 'You have page changes to save. Choose Save on this device to keep them.' : 'Saving is manual. Save again after editing your plan or check-ins.'}</p>
+        <p className="hc-plan-unsaved" aria-live="polite">{unsavedChanges ? 'You have unexported page edits. Download an all-pillar JSON backup to keep them.' : 'Plans stay in page memory only. Download an all-pillar JSON backup after editing to keep a copy.'}</p>
+        <p className="hc-plan-storage">Reloading, closing the tab, mobile tab suspension or Back/Forward navigation may discard unexported page edits. Export a JSON backup first if you want to keep your plan. On a shared device, close this tab when finished and keep any downloaded backups or printed copies private.</p>
       </section>
       <div role="group" aria-label="Choose a habit pillar" className="hc-plan-choices">
         {options.map(item => (
@@ -286,7 +289,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
           <h2 id={id + '-draft'}>My {option.label.toLowerCase()} next step</h2>
           <p id={id + '-scope'}>The starter is an idea to adapt, not a recommendation calculated from your Habit Explorer settings.</p>
           {initialGuideSource && selected === initialPillar && draft.action === initialAction && planRevision === 0 && <p className="hc-plan-guide-origin">
-            Starting idea from <Link href={initialGuideSource.href} prefetch={false}>{initialGuideSource.title}</Link>. Edit the wording to fit your circumstances. Using this idea does not restore or save a plan.
+            Starting idea from <PlannerSafeLink href={initialGuideSource.href} prefetch={false}>{initialGuideSource.title}</PlannerSafeLink>. Edit the wording to fit your circumstances. Using this idea does not restore or save a plan.
           </p>}
           <a href="#habit-plan-evidence" className="hc-plan-evidence-jump">Read the evidence for this habit</a>
           <div className="hc-plan-field">
@@ -317,20 +320,20 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
             <textarea id={id + '-reflection'} rows={4} maxLength={500} value={draft.reflection}
               aria-describedby={id + '-reflection-help'} onChange={event => update('reflection', event.target.value)} />
           </div>
-          <HabitWeekPlan key={selected + '-' + planRevision} week={draft.week} draft={draft} onSave={saveDraft} hasUnsavedChanges={unsavedChanges}
+          <HabitWeekPlan key={selected + '-' + planRevision} week={draft.week} draft={draft} hasUnsavedChanges={unsavedChanges}
             onStartNextWeek={startNextWeek} onDownloadBackup={downloadBackup}
             onChange={week => update('week', week)}
             onUseNextAction={action => { update('action', action); document.getElementById(id + '-action')?.focus(); }} />
-          <section id="saved-draft-controls" tabIndex={-1} aria-label="Keep your draft" className="hc-plan-keep">
-            <h3>Keep your draft</h3>
-            <p className="hc-plan-storage">Choose Save on this device to keep all four pillar drafts, reflection notes and seven-day check-ins in this browser. They do not sync to other devices. Saving is manual: save again after editing.</p>
-            <p className="hc-plan-storage">Restoring asks before replacing unsaved drafts, notes and check-ins for all four habits. Removing a saved plan needs confirmation and clears only the saved copy, keeping your current page edits.</p>
+          <HabitPlanBackup drafts={drafts} onDownload={downloadBackup} onImport={importBackup} onStatus={setStatus} />
+          <section id="saved-draft-controls" tabIndex={-1} aria-label="Legacy browser copy" className="hc-plan-keep">
+            <h3>Legacy browser copy</h3>
+            <p className="hc-plan-storage">Healthcrest no longer saves new habit plans in browser storage. If you previously saved a plan in an earlier version of Healthcrest on this browser, you can load it into page memory (read-only) to export it as a JSON backup, or remove it from this browser.</p>
+            <p className="hc-plan-storage">Restoring asks before replacing unexported drafts, notes and check-ins for all four habits and never modifies or deletes your legacy browser copy. Removing needs a separate confirmation and clears only the legacy browser copy, keeping your current page edits.</p>
             <div className="hc-plan-save-actions">
-              <button type="button" onClick={saveDraft}>Save on this device</button>
               <button type="button" ref={restoreButton} onClick={() => requestRestore('saved')}
                 aria-expanded={restoreRequest?.origin === 'saved' && restoreRequest.stage === 'confirm'}
                 aria-controls={restoreRequest?.origin === 'saved' && restoreRequest.stage === 'confirm' ? id + '-restore-saved' : undefined}
-                aria-describedby={restoreRequest?.origin === 'saved' && restoreRequest.stage === 'error' ? id + '-restore-saved-error' : undefined}>Restore saved draft</button>
+                aria-describedby={restoreRequest?.origin === 'saved' && restoreRequest.stage === 'error' ? id + '-restore-saved-error' : undefined}>Restore legacy browser copy</button>
               <button type="button" ref={removeButton} aria-expanded={confirmRemove}
                 aria-controls={confirmRemove ? id + '-remove-confirmation' : undefined}
                 onClick={() => {
@@ -338,26 +341,24 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
                   setConfirmRemove(true);
                   setStatus('');
                   requestAnimationFrame(() => keepButton.current?.focus());
-                }}>Remove saved plan</button>
+                }}>Remove legacy browser copy</button>
             </div>
             {restorePrompt('saved')}
             {confirmRemove && <div id={id + '-remove-confirmation'} role="group" aria-labelledby={id + '-remove-title'} className="hc-plan-removal">
-              <h4 id={id + '-remove-title'}>Remove the saved plan on this browser?</h4>
-              <p id={id + '-remove-scope'}>This removes the saved copy for all four habits, including saved notes and seven-day check-ins. The drafts currently on this page stay available.</p>
-              <p>Download a backup first if you want a separate copy. Downloaded files and printed copies are not removed.</p>
+              <h4 id={id + '-remove-title'}>Remove the legacy saved copy from this browser?</h4>
+              <p id={id + '-remove-scope'}>This removes the legacy saved copy for all four habits, including saved notes and seven-day check-ins. The drafts currently in page memory stay available.</p>
+              <p>Download a JSON backup first if you want a separate copy. Downloaded files and printed copies are not removed.</p>
               {status === removeError && <p className="hc-plan-removal-error">{removeError}</p>}
               <div className="hc-plan-save-actions">
                 <button type="button" ref={keepButton} onClick={() => {
                   setConfirmRemove(false);
                   setStatus('Removal cancelled.');
                   requestAnimationFrame(() => removeButton.current?.focus());
-                }}>Keep saved plan</button>
-                <button type="button" aria-describedby={id + '-remove-scope'} onClick={removeSavedDraft}>Remove saved copy</button>
+                }}>Keep legacy copy</button>
+                <button type="button" aria-describedby={id + '-remove-scope'} onClick={removeLegacyDraft}>Remove legacy copy</button>
               </div>
             </div>}
-            <p className="hc-plan-storage">Without saving, drafts are discarded when you leave or reload. You can also download a plan to keep a separate copy.</p>
           </section>
-          <HabitPlanBackup drafts={drafts} onDownload={downloadBackup} onImport={importBackup} onStatus={setStatus} />
           <div className="hc-plan-export-actions">
             <button type="button" className="hc-button hc-button-primary" onClick={download} disabled={!draft.action.trim() && !draft.week}>
               Download my next step <Download size={18} aria-hidden="true" />
@@ -366,7 +367,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
               Print my plan <Printer size={18} aria-hidden="true" />
             </button>
           </div>
-          <p id={id + '-print-help'} className="hc-plan-storage">Print the current draft and check-ins for this pillar, including page edits. Choose a printer or Save as PDF if your browser offers it. Printing does not save your browser draft.</p>
+          <p id={id + '-print-help'} className="hc-plan-storage">Print the current draft and check-ins for this pillar, including page edits. Choose a printer or Save as PDF if your browser offers it. Printing does not write to browser storage.</p>
           <p role="status" className="hc-plan-status">{status}</p>
         </section>
 
@@ -382,9 +383,9 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
           {selected === 'Stress' && <UrgentSupport />}
           <HabitPlanEvidence pillar={selected} actionId={id + '-action'} />
           <p>The Habit Explorer helps you explore examples. Its colours and scenario labels do not measure your body or determine this plan.</p>
-          <Link href={'/engine?pillar=' + option.slug} prefetch={false} className="hc-text-link">
+          <PlannerSafeLink href={'/engine?pillar=' + option.slug} prefetch={false} className="hc-text-link">
             Explore {option.label.toLowerCase()} in the Habit Explorer <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
+          </PlannerSafeLink>
         </aside>
       </div>
       <HabitPlanPrint label={option.label} draft={draft} />

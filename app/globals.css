@@ -35,3 +35,68 @@ body {
     max-height: 20rem;
   }
 }
+
+.hc-leave-dialog-card {
+  width: min(100%, 480px);
+  padding: 24px;
+  border: 1px solid #8b9d7d;
+  border-radius: 16px;
+  background: #fffef9;
+  color: #183b2d;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.6;
+  box-shadow: 0 20px 50px rgba(17, 55, 43, 0.35);
+}
+.hc-leave-dialog-card h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.hc-leave-dialog-card p {
+  margin: 14px 0 0;
+  color: #3f5344;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hc-leave-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.hc-leave-dialog-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hc-leave-stay {
+  border: 1px solid #234e37;
+  background: #234e37;
+  color: #ffffff;
+}
+.hc-leave-stay:hover {
+  background: #315e43;
+}
+.hc-leave-confirm {
+  border: 1px solid #8b9d7d;
+  background: #f8f7f0;
+  color: #183b2d;
+}
+.hc-leave-confirm:hover {
+  background: #eaf0de;
+}
+.hc-leave-dialog-actions button:focus-visible {
+  outline: 3px solid #648c44;
+  outline-offset: 3px;
+}
+@media (max-width: 400px) {
+  .hc-leave-dialog-card { padding: 18px; }
+  .hc-leave-dialog-actions button { width: 100%; }
+}

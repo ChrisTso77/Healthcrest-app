@@ -47,7 +47,7 @@ test('opening the overview shows page starters without automatically reading sav
   await expect(overview(page)).toContainText('including any starter ideas');
   await expect(overview(page).getByText('No dated week on this page.', { exact: true })).toHaveCount(4);
   expect(await page.evaluate(() => (window as Window & { draftReads?: string[] }).draftReads)).toEqual([]);
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy saved copy', exact: true }).click();
   await expect(card(page, 'Sleep')).toContainText('Saved Sleep action.');
   await expect(card(page, 'Sleep')).toContainText('Original sleep week action.');
   await expect(card(page, 'Sleep')).toContainText('Days with a check-in: 2 of 7');
@@ -80,8 +80,6 @@ test('overview follows page edits and notes-only counts without saving or sendin
   await page.getByLabel('Day 2: a note', { exact: false }).fill('PRIVATE-NOTE');
   await page.locator('#seven-day-plan summary').nth(2).click();
   await page.getByLabel('Day 3: a note', { exact: false }).fill('   ');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   await action.fill('PRIVATE-DRAFT-FOR-LATER');
   await expand(page);
   await expect(card(page, 'Movement')).toContainText('PRIVATE-DRAFT-FOR-LATER');
@@ -95,8 +93,8 @@ test('overview follows page edits and notes-only counts without saving or sendin
   await expect(overview(page).getByRole('article')).toHaveCount(0);
   await expand(page);
   await expect(card(page, 'Movement')).toContainText('PRIVATE-DRAFT-FOR-LATER');
-  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(saved);
-  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+  expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
+  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have unexported page edits.');
   expect(urls.join('\n')).not.toContain('PRIVATE-');
   expect(outbound).toEqual([]);
 });
@@ -105,7 +103,7 @@ test('overview refreshes after import, another week, clearing and restore withou
   await page.goto('/next-step');
   const raw = JSON.stringify(fixture());
   await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: KEY, raw });
-  await page.getByRole('button', { name: 'Restore my plan', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy saved copy', exact: true }).click();
   await expand(page);
   const imported = fixture();
   imported.selected = 'Nutrition';
@@ -126,7 +124,7 @@ test('overview refreshes after import, another week, clearing and restore withou
   await expect(card(page, 'Food')).toContainText('No dated week on this page.');
   await expect(card(page, 'Food').locator('time')).toHaveCount(0);
   await expect(card(page, 'Sleep')).toContainText('Days with a check-in: 2 of 7');
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await expect(card(page, 'Food')).toContainText('Imported food idea.');
   await page.getByRole('button', { name: 'Replace edits and restore', exact: true }).click();
   await expect(card(page, 'Food')).toContainText('Saved Nutrition action.');
@@ -171,8 +169,9 @@ test('overview editing shortcuts work when browser storage is blocked', async ({
   await card(page, 'Sleep').getByRole('button').click();
   await page.getByLabel('One manageable action', { exact: true }).fill('A shorter page-only routine.');
   await expect(card(page, 'Sleep')).toContainText('A shorter page-only routine.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+  expect((await waiting).suggestedFilename()).toBe('healthcrest-plan-backup.json');
   await expect(card(page, 'Sleep')).toContainText('A shorter page-only routine.');
 });
 test('without JavaScript the overview is hidden and the starter guidance remains readable', async ({ browser, baseURL }) => {

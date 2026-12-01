@@ -36,7 +36,6 @@ test('mixed records have matching live, downloaded and printed counts without au
   })));
   await page.goto('/next-step?pillar=sleep');
   await start(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
   const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   for (const [index, choice] of ['tried', 'adapted', 'rest', 'not-tried'].entries()) {
     await open(page, index);
@@ -82,8 +81,14 @@ test('summary stays current across pillar changes, week replacement, restore and
   await page.getByLabel('Day 1: what happened?', { exact: true }).selectOption('tried');
   await open(page, 1);
   await page.getByLabel('Day 2: a note', { exact: false }).fill('Keep this note.');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+  const stream = await (await waiting).createReadStream();
+  if (!stream) throw new Error('Backup stream unavailable');
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const saved = Buffer.concat(chunks).toString('utf8');
+  await page.evaluate(({ key, saved }) => localStorage.setItem(key, saved), { key: KEY, saved });
   const pillars = page.getByRole('group', { name: 'Choose a habit pillar', exact: true });
   await pillars.getByRole('button', { name: 'Food', exact: true }).click();
   await start(page);
@@ -95,7 +100,7 @@ test('summary stays current across pillar changes, week replacement, restore and
   await page.getByRole('button', { name: 'Review new week', exact: true }).click();
   await page.getByRole('button', { name: 'Replace with this new week', exact: true }).click();
   expect(await facts(page)).toEqual({ 'Days with a choice': 0, 'Days with notes only': 0, 'Blank days': 7 });
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await page.getByRole('button', { name: 'Replace edits and restore', exact: true }).click();
   expect(await facts(page)).toEqual({ 'Days with a choice': 1, 'Days with notes only': 1, 'Blank days': 5 });
 

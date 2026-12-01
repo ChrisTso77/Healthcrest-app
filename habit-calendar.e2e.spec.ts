@@ -32,7 +32,6 @@ test('calendar download is explicit, finite and generic without saving or sendin
   await expect(calendar(page)).toHaveCount(0);
   await page.getByLabel('One manageable action', { exact: true }).fill('PRIVATE-WEEK-ACTION');
   await start(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
   const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
   await page.getByLabel('One manageable action', { exact: true }).fill('PRIVATE-FUTURE-DRAFT');
   await page.locator('#seven-day-plan summary').first().click();
@@ -54,7 +53,7 @@ test('calendar download is explicit, finite and generic without saving or sendin
   await expect(calendar(page)).toContainText('your calendar provider may store or sync');
   await expect(calendar(page)).toContainText('importing again may create duplicates');
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(saved);
-  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have page changes to save.');
+  await expect(page.locator('.hc-plan-unsaved')).toContainText('You have unexported page edits.');
   expect(outbound).toEqual([]);
   await page.emulateMedia({ media: 'print' });
   await expect(calendar(page)).toBeHidden();
@@ -63,8 +62,14 @@ test('calendar download is explicit, finite and generic without saving or sendin
 test('time and feedback reset across pillars, restore, import, date replacement and clearing', async ({ page }) => {
   await page.goto('/next-step?pillar=sleep');
   await start(page);
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  const saved = await page.evaluate(key => localStorage.getItem(key), KEY);
+  const waitingBackup = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all-pillar backup', exact: true }).click();
+  const backupStream = await (await waitingBackup).createReadStream();
+  if (!backupStream) throw new Error('Backup stream unavailable');
+  const backupChunks: Buffer[] = [];
+  for await (const chunk of backupStream) backupChunks.push(Buffer.from(chunk));
+  const saved = Buffer.concat(backupChunks).toString('utf8');
+  await page.evaluate(({ key, saved }) => localStorage.setItem(key, saved), { key: KEY, saved });
   await calendar(page).getByLabel('Check-in time', { exact: true }).fill('18:30');
   await download(page);
   const pillars = page.getByRole('group', { name: 'Choose a habit pillar', exact: true });
@@ -76,7 +81,7 @@ test('time and feedback reset across pillars, restore, import, date replacement 
   await pillars.getByRole('button', { name: 'Sleep', exact: true }).click();
   await expect(calendar(page).getByLabel('Check-in time', { exact: true })).toHaveValue('');
   await calendar(page).getByLabel('Check-in time', { exact: true }).fill('20:00');
-  await page.getByRole('button', { name: 'Restore saved draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore legacy browser copy', exact: true }).click();
   await expect(calendar(page).getByLabel('Check-in time', { exact: true })).toHaveValue('20:00');
   await page.getByRole('button', { name: 'Replace edits and restore', exact: true }).click();
   await expect(calendar(page).getByLabel('Check-in time', { exact: true })).toHaveValue('');
@@ -123,8 +128,6 @@ test('download failure keeps the week and chosen time while calendars work with 
   await expect(page.getByLabel('Action for this week', { exact: true })).toContainText('wind-down routine');
   await page.evaluate(() => (window as Window & { restoreCalendarDownload?: () => void }).restoreCalendarDownload?.());
   expect(await download(page)).toContain('DTSTART:20261028T101500');
-  await page.getByRole('button', { name: 'Save on this device', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Saving is unavailable');
 });
 for (const width of [320, 1440]) {
   test('keyboard calendar export preserves local dates at ' + width + 'px in a different time zone', async ({ browser, baseURL }) => {

@@ -6,10 +6,9 @@ import { HabitWeekRollover } from '@/components/HabitWeekRollover';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createHabitWeek, summarizeHabitWeek, DAY_CHOICES, formatDay, localDate, weekDayDate, type HabitDay, type HabitWeek } from '@/lib/education/habitWeek';
 
-export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, hasUnsavedChanges, onStartNextWeek, onDownloadBackup }: {
+export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, hasUnsavedChanges, onStartNextWeek, onDownloadBackup }: {
   onStartNextWeek: (week: HabitWeek) => void;
   onDownloadBackup: () => void;
-  onSave: () => void;
   hasUnsavedChanges: boolean;
   week: HabitWeek | null;
   draft: { action: string; cue: string; support: string };
@@ -123,14 +122,14 @@ export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, 
           <HabitWeekRollover week={week} draft={draft} onDownloadBackup={onDownloadBackup}
             onStart={next => { setConfirmClear(false); setStartDate(''); setError(''); onStartNextWeek(next); requestAnimationFrame(() => heading.current?.focus()); }} />
           <div className="hc-week-quick-save">
-            <p>{hasUnsavedChanges ? 'Your latest changes are on this page. Save to keep them on this device.' : 'Save again whenever you change a check-in or review.'}</p>
-            <button type="button" onClick={onSave}>Save week and all drafts</button>
-            <p className="hc-plan-storage">This saves the drafts and current weeks for all four pillars in this browser.</p>
+            <p>{hasUnsavedChanges ? 'Your latest changes are in page memory only. Export a JSON backup to keep them.' : 'Export a new JSON backup whenever you change a check-in or review.'}</p>
+            <button type="button" onClick={onDownloadBackup}>Export week and all drafts (JSON)</button>
+            <p className="hc-plan-storage">This downloads an unencrypted JSON backup for all four pillars. Healthcrest does not save drafts in browser storage.</p>
           </div>
-          <p className="hc-plan-storage">Choose Save on this device below to keep this week with your drafts. Save again after editing. This page keeps one current week per pillar.</p>
+          <p className="hc-plan-storage">Plans stay in page memory only. Export an all-pillar JSON backup after editing to keep this week with your drafts. This page keeps one current week per pillar.</p>
           {!confirmClear ? <button type="button" ref={clearButton} onClick={() => setConfirmClear(true)}>Clear this week to start another</button> : (
             <div className="hc-week-confirm" role="group" aria-label="Clear this week confirmation">
-              <p>Clear this pillar’s current week and its check-ins from this page? Download your next step below first if you want a separate copy. Your saved copy changes only when you save again. Your draft action and extra reflection notes will stay.</p>
+              <p>Clear this pillar’s current week and its check-ins from this page? Export a JSON backup or download your next step below first if you want a separate copy. Previously downloaded files and any legacy browser copy are unchanged. Your draft action and extra reflection notes will stay.</p>
               <button type="button" ref={keepButton} onClick={() => { setConfirmClear(false); requestAnimationFrame(() => clearButton.current?.focus()); }}>Keep this week</button>
               <button type="button" onClick={clear}>Clear current week</button>
             </div>

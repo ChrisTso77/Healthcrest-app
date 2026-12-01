@@ -41,7 +41,7 @@ export function HabitWeekCalendar({ startDate }: { startDate: string }) {
         <p id={id + '-time-help'}>Choose a local time. Your calendar app decides how local times and alerts are handled; review its dates, time zone and alert settings before importing.</p>
         <input id={id + '-time'} type="time" step={60} required value={time} aria-describedby={id + '-time-help'}
           onChange={event => { setTime(event.target.value); setMessage(''); }} />
-        <p>The file contains the dates, chosen time, “Habit check-in” title and a link to Return to your plan. It leaves out your pillar, action, check-ins and notes. You still choose Restore my plan when you return.</p>
+        <p>The file contains the dates, chosen time, “Habit check-in” title and a link to Return to your plan. It leaves out your pillar, action, check-ins and notes. When you return, import your JSON backup (or restore a legacy browser copy if you saved one earlier).</p>
         <p>If you import it, your calendar provider may store or sync those entries. They do not update when you edit or clear a Healthcrest plan. Manage old entries in your calendar; importing again may create duplicates.</p>
         <button type="submit" disabled={!isReminderTime(time)}>Download calendar reminders</button>
       </form>

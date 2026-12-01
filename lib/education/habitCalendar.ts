@@ -32,7 +32,7 @@ export function habitCheckInCalendar(startDate: string, time: string, generatedA
         'DTSTAMP:' + stamp,
         'DTSTART:' + date + 'T' + clock,
         'SUMMARY:Habit check-in',
-        'DESCRIPTION:Return to Healthcrest to restore your saved plan and record an optional check-in. Your habit actions and notes are not included in this event. ' + returnUrl,
+        'DESCRIPTION:Return to Healthcrest to open your habit plan backup and record an optional check-in. Your habit actions and notes are not included in this event. ' + returnUrl,
         'URL:' + returnUrl,
         'TRANSP:TRANSPARENT',
         'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:Habit check-in', 'END:VALARM',
