@@ -18,10 +18,12 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(CSP_NONCE_HEADER, nonce);
-  // Strip any inbound Content-Security-Policy request header so Next.js's
-  // getScriptNonceFromHeaders() always extracts our nonce from the forwarded
-  // Content-Security-Policy-Report-Only header during SSR.
-  requestHeaders.delete('content-security-policy');
+  // Overwrite any inbound Content-Security-Policy request header with our
+  // generated nonce policy (request-only — never emitted on response.headers)
+  // so Next.js's getScriptNonceFromHeaders() reliably extracts our nonce on
+  // both local Node and Vercel Serverless runtimes while next.config.ts keeps
+  // owning the enforced baseline containment Content-Security-Policy response.
+  requestHeaders.set('content-security-policy', reportOnlyCsp);
   requestHeaders.set(CSP_REPORT_ONLY_HEADER, reportOnlyCsp);
 
   const response = NextResponse.next({

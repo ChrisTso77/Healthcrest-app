@@ -6,6 +6,7 @@ import './not-found.css';
 export default function NotFound() {
   return (
     <div className="hc-landing">
+      <meta name="robots" content="noindex" />
       <a className="hc-skip-link" href="#main-content">Skip to content</a>
       <SiteHeader />
       <main id="main-content" tabIndex={-1} className="hc-section hc-not-found">
