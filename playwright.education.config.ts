@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './e2e', testMatch: /education-library\.spec\.ts/,
+  testDir: './e2e', testMatch: /(education-library|interactive-tools)\.spec\.ts/,
   workers: 1, retries: 0, timeout: 45_000, outputDir: 'test-results-education',
   reporter: [['list']],
   use: {
