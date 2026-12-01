@@ -1,0 +1,26 @@
+/* Progressive-enhancement hiding rules loaded only when JavaScript is disabled.
+ * Consolidated from component <noscript><style> blocks so style-src-elem 'self'
+ * requires zero inline stylesheets.
+ */
+
+.hc-week-start,
+.hc-plan-return-actions,
+.hc-week-quick-save,
+.hc-plan-print-button,
+.hc-plan-backup,
+.hc-week-next,
+.hc-draft-overview {
+  display: none;
+}
+
+.hc-privacy-choices form {
+  display: none;
+}
+
+.ev2-intro-dialog {
+  display: none !important;
+}
+
+.hc-guide-print-controls {
+  display: none;
+}

@@ -250,9 +250,6 @@ export function ExplorerPrototype({
       data-intro-ready={introductionPhase !== "pending"}
     >
       <span id="explore" hidden />
-      <noscript>
-        <style>{".ev2-intro-dialog{display:none!important}"}</style>
-      </noscript>
       <a className="ev2-skip" href="#ev2-lesson">
         Skip to lesson
       </a>

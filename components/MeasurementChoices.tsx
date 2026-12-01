@@ -52,7 +52,7 @@ export function MeasurementChoices() {
       </form>
       <p role="status">{status || (signal ? 'Optional measurement is off because of your browser setting.' : choice ? 'Saved on this browser: usage statistics ' + (choice.analytics ? 'allowed' : 'off') + '; performance measurement ' + (choice.performance ? 'allowed' : 'off') + '.' : 'No permission saved. Optional measurement is off.')}</p>
       <p>Permission expires after 180 days. Return here to change or withdraw it. Your saved habit drafts are separate and are not changed by these controls.</p>
-      <noscript><style>{'.hc-privacy-choices form { display: none; }'}</style><p>These choices need JavaScript. With JavaScript disabled, optional measurement does not run.</p></noscript>
+      <noscript><p>These choices need JavaScript. With JavaScript disabled, optional measurement does not run.</p></noscript>
     </section>
   );
 }
