@@ -41,7 +41,7 @@ test("all habits and five steps, bounded sliders and preserved choices", async (
   await page.goto(route + "#explore");
   for (const [name, label, key] of [
     ["Movement", "Weekly aerobic activity", "aerobicVolume"],
-    ["Food", "Whole-food setting", "wholeFoodRatio"],
+    ["Food", "Food variety setting", "wholeFoodRatio"],
     ["Sleep", "Sleep duration", "sleepDuration"],
     ["Stress and social support", "Perceived stress", "perceivedStress"],
   ]) {
@@ -591,7 +591,7 @@ for (const width of [390, 1440])
   await expect(page.getByRole("dialog").getByRole("slider", { name: "Weekly aerobic activity", exact: true }))
     .toHaveAccessibleDescription("0–400 minutes/week. Scenario input, not a personal recommendation.");
   await page.getByText("Advanced · other inputs and full scenarios", { exact: true }).click();
-  await expect(page.getByRole("slider", { name: "Whole-food setting", exact: true }))
+  await expect(page.getByRole("slider", { name: "Food variety setting", exact: true }))
     .toHaveAccessibleDescription("0–100 %. Illustrative setting, not a validated diet target.");
   await page.getByRole("button", { name: "Close settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Settings & scenarios", exact: true })).toBeFocused();

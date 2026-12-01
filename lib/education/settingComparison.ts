@@ -9,7 +9,7 @@ export function captureComparisonStart(parameters: PillarParameters, label: stri
 
 export const COMPARED_SETTINGS = [
   { key: 'aerobicVolume', pillar: 'Fitness', label: 'Weekly aerobic activity', unit: 'minutes/week', changeUnit: 'minutes/week', min: 0, max: 400 },
-  { key: 'wholeFoodRatio', pillar: 'Nutrition', label: 'Whole-food setting', unit: '%', changeUnit: 'percentage points', min: 0, max: 100 },
+  { key: 'wholeFoodRatio', pillar: 'Nutrition', label: 'Food variety setting', unit: '%', changeUnit: 'percentage points', min: 0, max: 100 },
   { key: 'sleepDuration', pillar: 'Sleep', label: 'Sleep duration', unit: 'hours/night', changeUnit: 'hours/night', min: 4, max: 10 },
   { key: 'perceivedStress', pillar: 'Stress', label: 'Perceived stress', unit: 'out of 10', changeUnit: 'points', min: 1, max: 10 },
 ] as const;

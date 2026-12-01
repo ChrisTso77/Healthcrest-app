@@ -24,7 +24,7 @@ export function HealthEngine2DFallback({
   const values = { aerobicVolume: aerobicMins, wholeFoodRatio, sleepDuration, perceivedStress: stressLevel };
   const descriptions = {
     aerobicVolume: { label: 'Movement', short: aerobicMins + ' min/week', ends: ['0 min', '400 min'], note: PILLAR_GUIDES.Fitness.goal },
-    wholeFoodRatio: { label: 'Food setting', short: wholeFoodRatio + '%', ends: ['0%', '100%'], note: 'This example percentage is not a diet-quality score or an NHS target.' },
+    wholeFoodRatio: { label: 'Food variety setting', short: wholeFoodRatio + '%', ends: ['0%', '100%'], note: 'An illustrative setting, not a diet-quality percentage, purity grade or NHS Eatwell target.' },
     sleepDuration: { label: 'Sleep', short: sleepDuration + 'h / night', ends: ['4 hours', '10 hours'], note: PILLAR_GUIDES.Sleep.goal },
     perceivedStress: { label: 'Perceived stress', short: stressLevel + ' / 10', ends: ['1 · lower', '10 · higher'], note: 'A chosen description of stress, not a clinical test.' },
   };
@@ -51,7 +51,7 @@ export function HealthEngine2DFallback({
       </div>
       <div role="img" aria-labelledby={id + '-title'} aria-describedby={id + '-description'} className="mt-4">
         <span id={id + '-title'} className="sr-only">Current parameter illustration</span>
-        <span id={id + '-description'} className="sr-only">Selected topic: {HABIT_TOPIC_LABELS[activePillar]}. Scenario: {healthStatus === 'manual' ? 'manual settings' : 'example settings'}. Aerobic activity: {aerobicMins} minutes per week. Whole food ratio: {wholeFoodRatio} percent. Sleep duration: {sleepDuration} hours per night. Perceived stress: {stressLevel} out of 10. Markers show selected inputs, not predicted outcomes.{startingPoint && ' Starting values: activity ' + startingPoint.parameters.aerobicVolume + ' minutes per week; food setting ' + startingPoint.parameters.wholeFoodRatio + ' percent; sleep ' + startingPoint.parameters.sleepDuration + ' hours per night; perceived stress ' + startingPoint.parameters.perceivedStress + ' out of 10.'}</span>
+        <span id={id + '-description'} className="sr-only">Selected topic: {HABIT_TOPIC_LABELS[activePillar]}. Scenario: {healthStatus === 'manual' ? 'manual settings' : 'example settings'}. Aerobic activity: {aerobicMins} minutes per week. Food variety setting: {wholeFoodRatio} percent. Sleep duration: {sleepDuration} hours per night. Perceived stress: {stressLevel} out of 10. Markers show selected inputs, not predicted outcomes.{startingPoint && ' Starting values: activity ' + startingPoint.parameters.aerobicVolume + ' minutes per week; food variety setting ' + startingPoint.parameters.wholeFoodRatio + ' percent; sleep ' + startingPoint.parameters.sleepDuration + ' hours per night; perceived stress ' + startingPoint.parameters.perceivedStress + ' out of 10.'}</span>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {scales.map(scale => {
             return (
@@ -72,7 +72,7 @@ export function HealthEngine2DFallback({
         <h3 id={id + '-values'} className="text-sm font-semibold">Current parameter values</h3>
         <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-slate-400">Aerobic activity</dt><dd className="font-mono text-cyan-200">{aerobicMins} minutes/week</dd></div>
-          <div><dt className="text-slate-400">Whole food ratio</dt><dd className="font-mono text-cyan-200">{wholeFoodRatio}%</dd></div>
+          <div><dt className="text-slate-400">Food variety setting</dt><dd className="font-mono text-cyan-200">{wholeFoodRatio}%</dd></div>
           <div><dt className="text-slate-400">Sleep duration</dt><dd className="font-mono text-cyan-200">{sleepDuration} hours/night</dd></div>
           <div><dt className="text-slate-400">Perceived stress</dt><dd className="font-mono text-cyan-200">{stressLevel} / 10</dd></div>
         </dl>

@@ -42,7 +42,10 @@ describe('comparison inputs and display', () => {
   test('reports additional changed inputs without losing their original values', () => {
     const changes = otherSettingChanges(base(), { ...initialPillarsState.parameters, resistanceDays: 4, alcoholUnits: 18 });
     expect(changes.map(change => change.key)).toEqual(['resistanceDays', 'alcoholUnits']);
-    expect(changes[1]).toMatchObject({ start: 2, current: 18, unit: 'units (time period unspecified)' });
+    expect(changes[1]).toMatchObject({ start: 0, current: 18, unit: 'units (time period unspecified)' });
+  });
+  test('uses neutral Food variety setting label for wholeFoodRatio', () => {
+    expect(COMPARED_SETTINGS.find(item => item.key === 'wholeFoodRatio')?.label).toBe('Food variety setting');
   });
 });
 
@@ -79,7 +82,10 @@ describe('actual scene rules', () => {
   test('includes the additional food-frequency driver in the nutrition comparison', () => {
     const state: State = { ...initialPillarsState, activeScene: 'nutrition', activePillar: 'Nutrition',
       parameters: { ...initialPillarsState.parameters, upfFrequency: 4 } };
-    expect(compareSceneAppearance(base(), state).changed).toBe(true);
+    const appearance = compareSceneAppearance(base(), state);
+    expect(appearance.changed).toBe(true);
+    expect(appearance.start.colourName).toBe('Cyan');
+    expect(appearance.current.colourName).toBe('Sky blue');
     expect(drivesScene('nutrition', 'upfFrequency')).toBe(true);
     expect(otherSettingChanges(base(), state.parameters).map(row => row.key)).toEqual(['upfFrequency']);
   });

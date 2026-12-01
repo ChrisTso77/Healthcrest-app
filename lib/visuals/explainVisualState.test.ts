@@ -22,4 +22,12 @@ describe('reader-facing visual key', () => {
     expect(result.inputs).toContain('Perceived stress: 8 out of 10; relaxation-practice input: 15 minutes.');
     expect(result.inputs).toContain('Food and strength settings do not change this combined 3D colour.');
   });
+  test('uses neutral Sky blue and Food variety setting wording in the nutrition scene', () => {
+    const state: State = { ...initialPillarsState, activeScene: 'nutrition', activePillar: 'Nutrition', parameters: { ...initialPillarsState.parameters, wholeFoodRatio: 35 } };
+    const result = explainVisualState(state);
+    expect(result.colour).toBe('#38BDF8');
+    expect(result.colourName).toBe('Sky blue');
+    expect(result.inputs[0]).toBe('Food variety setting: 35%.');
+    expect(result.shortInput).toBe('35% food variety setting');
+  });
 });

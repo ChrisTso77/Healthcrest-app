@@ -10,6 +10,10 @@
 .hc-guide ul, .hc-guide ol { padding-left: 22px; }
 .hc-guide li + li { margin-top: 10px; }
 .hc-guide-takeaways ul { list-style: disc; font-size: 16px; line-height: 1.7; }
+.hc-guide-age-scope { margin-top: 20px; padding: 20px 24px; background: var(--hc-surface-soft); border: 1px solid var(--hc-border-strong); border-radius: var(--hc-radius-md); max-width: 900px; }
+.hc-guide-age-scope h2 { font-size: 20px; line-height: 1.3; margin-bottom: 10px; }
+.hc-guide-age-scope p { font-size: 15px; line-height: 1.7; color: var(--hc-muted); }
+.hc-guide-age-scope p + p { margin-top: 10px; }
 .hc-guide-urgent { max-width: 900px; margin-top: 24px; }
 .hc-guide-urgent .hc-urgent-support h2 { font-size: 22px; margin-bottom: 12px; }
 .hc-guide-contents { margin-top: 32px; padding: 22px 0; border-top: 1px solid var(--hc-border); border-bottom: 1px solid var(--hc-border); }
@@ -47,7 +51,7 @@
 .hc-guide-related a { font-size: 15px; line-height: 1.6; }
 @media (min-width: 901px) { .hc-guide-tools { position: sticky; top: 24px; } }
 @media (max-width: 900px) { .hc-guide-grid { grid-template-columns: 1fr; gap: 30px; } .hc-guide-tools { max-width: 760px; } }
-@media (max-width: 700px) { .hc-guide-main { padding-top: 28px; } .hc-guide-practice, .hc-guide-takeaways { padding: 22px 18px; } .hc-guide-related ul { grid-template-columns: 1fr; } .hc-guide-summary { font-size: 18px; } }
+@media (max-width: 700px) { .hc-guide-main { padding-top: 28px; } .hc-guide-practice, .hc-guide-takeaways, .hc-guide-age-scope { padding: 22px 18px; } .hc-guide-related ul { grid-template-columns: 1fr; } .hc-guide-summary { font-size: 18px; } }
 
 .hc-guide-print-only { display: none; }
 .hc-guide-print-controls { margin-top: 24px; max-width: 780px; }
@@ -79,6 +83,7 @@
   .hc-guide-page .hc-guide-grid { display: block; margin-top: 18pt; }
   .hc-guide-page .hc-guide-body > section + section { margin-top: 18pt; }
   .hc-guide-page .hc-guide-takeaways, .hc-guide-page .hc-guide-practice { padding: 0; border: 0; margin-top: 16pt; }
+  .hc-guide-page .hc-guide-age-scope { max-width: none; padding: 10pt; border: 1px solid #777; border-radius: 0; margin-top: 12pt; }
   .hc-guide-page .hc-guide-urgent { max-width: none; }
   .hc-guide-page .hc-urgent-support { padding: 10pt; border: 1px solid #777; border-radius: 0; }
   .hc-guide-page .hc-guide h1, .hc-guide-page .hc-guide h2, .hc-guide-page .hc-guide h3 { break-after: avoid; page-break-after: avoid; }

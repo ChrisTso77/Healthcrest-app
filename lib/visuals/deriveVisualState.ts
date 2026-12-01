@@ -49,7 +49,7 @@ export function deriveVisualState(
       params.wholeFoodRatio < 40 ||
       params.upfFrequency > 3
     ) {
-      coreColor = '#EF4444';
+      coreColor = '#38BDF8';
       meshDistortion = 0.7;
     } else {
       coreColor = '#06B6D4';

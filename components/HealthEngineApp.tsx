@@ -134,7 +134,17 @@ export default function HealthEngineApp({ educationPreview = false, initialScene
       {/* ------------------------------------------------------------------ */}
       {/* 1. VISUAL VIEWPORT LAYER */}
       {/* ------------------------------------------------------------------ */}
-      {explorerView === 'scan' ? <BodyScanExplorer activePillar={state.activePillar} parameters={state.parameters} dispatch={dispatch} onOriginalView={() => setExplorerView('original')} /> : <HealthEngineViewport
+      {explorerView === 'scan' ? (
+        <>
+          <BodyScanExplorer activePillar={state.activePillar} parameters={state.parameters} dispatch={dispatch} onOriginalView={() => setExplorerView('original')} />
+          <aside
+            aria-label="Body Scanner educational and age scope"
+            className="absolute inset-x-0 bottom-0 z-20 border-t border-slate-700 bg-slate-950/95 px-4 py-2 text-xs leading-snug text-slate-200 sm:px-6"
+          >
+            Illustrative adult educational model only — not a medical scan, diagnostic tool or paediatric assessment (not designed for under-18s).
+          </aside>
+        </>
+      ) : <HealthEngineViewport
         state={state}
         startingPoint={comparisonStart}
         onCompare={() => setIsComparisonOpen(true)}
