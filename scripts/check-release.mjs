@@ -8,8 +8,9 @@ import { CANONICAL_ORIGIN, RELEASE_HEADER, assertReleaseCommit, releaseProvenanc
 
 const canonicalOrigin = CANONICAL_ORIGIN;
 const output = 'artifacts/release-readiness';
-const requiredPaths = ['/', '/start', '/learn', '/engine', '/next-step', '/about', '/contact', '/storage', '/privacy',
-  '/learn/movement-and-strength', '/learn/balanced-meals', '/learn/sleep-routines', '/learn/stress-and-support'];
+const guidePaths = new Set(['/learn/movement-and-strength', '/learn/balanced-meals', '/learn/sleep-routines', '/learn/stress-and-support']);
+const requiredPaths = ['/', '/start', '/learn', '/learn/tools', '/engine', '/next-step', '/about', '/contact', '/storage', '/privacy',
+  ...guidePaths];
 
 export const REQUIRED_CSP_DIRECTIVES = [
   "base-uri 'self'",
@@ -99,7 +100,7 @@ async function checkPageStructuredData(page, path) {
         })),
       } : null,
     };
-  }, path.startsWith('/learn/'));
+  }, guidePaths.has(path));
   ensure(snapshot.canonical && new URL(snapshot.canonical).href === new URL(path, canonicalOrigin).href, 'Structured-data check found an unexpected canonical page: ' + path);
   if (snapshot.guide) snapshot.guide.breadcrumbs = snapshot.guide.breadcrumbs.map(item => ({
     name: item.name, url: item.href ? new URL(item.href, canonicalOrigin).href : snapshot.canonical,
@@ -285,7 +286,7 @@ export async function runReleaseCheck() {
     citations: structuredPages.reduce((count, value) => count + value.citations, 0),
   }));
   await check('guide discovery metadata with public preferences', async () => {
-    const guides = paths.filter(path => path.startsWith('/learn/'));
+    const guides = paths.filter(path => guidePaths.has(path));
     for (const path of guides) {
       const response = await page.goto(origin + path + '?idea=routine&unused=seo-check', { waitUntil: 'domcontentloaded' });
       ensure(response?.status() === 200, 'Guide preference variant did not return HTTP 200.');
