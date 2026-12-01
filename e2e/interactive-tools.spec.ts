@@ -4,37 +4,45 @@ import { createRequire } from 'node:module';
 const projectRequire = createRequire(process.cwd() + '/package.json');
 const axePath = projectRequire.resolve('axe-core/axe.min.js');
 
-test('production context rejects /learn/tools with 404 even when preview flag is set', async ({
+test('production context publishes only the four approved tools at /learn/tools while keeping /learn/library strictly 404', async ({
   request,
 }) => {
-  const response = await request.get('http://127.0.0.1:3101/learn/tools');
-  expect(response.status()).toBe(404);
-  const body = await response.text();
-  expect(body).not.toContain('Interactive learning tools preview');
-  expect(body).not.toContain('Planner If–Then Obstacle Support');
-  expect(body).not.toContain('Weekly Movement Mix Translator');
-  expect(body).not.toContain('Shift-Friendly Sleep Timeline');
-  expect(body).not.toContain('Familiar-Meal Food Group Explorer');
+  const toolsResponse = await request.get('http://127.0.0.1:3101/learn/tools');
+  expect(toolsResponse.status()).toBe(200);
+  const toolsBody = await toolsResponse.text();
+  expect(toolsBody).toContain('Planner If–Then Obstacle Support');
+  expect(toolsBody).toContain('Weekly Movement Mix Translator');
+  expect(toolsBody).toContain('Shift-Friendly Sleep Timeline');
+  expect(toolsBody).toContain('Familiar-Meal Food Group Explorer');
+  expect(toolsBody).not.toContain('UNPUBLISHED EDITORIAL PREVIEW');
+  expect(toolsBody).not.toMatch(/Cross-Pillar Connection Map/i);
+
+  // Confirm draft Evidence Library remains strictly fail-closed 404 in production even when HEALTHCREST_EDITORIAL_PREVIEW=1
+  const libraryResponse = await request.get('http://127.0.0.1:3101/learn/library');
+  expect(libraryResponse.status()).toBe(404);
+  const libraryBody = await libraryResponse.text();
+  expect(libraryBody).toMatch(/noindex/i);
 });
 
-test('/learn/tools preview returns 200 with noindex/nofollow/nocache and stays out of sitemap', async ({
+test('/learn/tools returns 200 with canonical metadata, appears in sitemap, and excludes Cross-Pillar Connection Map and /learn/library', async ({
   page,
   request,
 }) => {
-  const response = await page.goto('/learn/tools');
+  const response = await page.goto('http://127.0.0.1:3101/learn/tools');
   expect(response?.status()).toBe(200);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    'content',
-    /noindex.*nofollow|nofollow.*noindex/,
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://www.healthcrest.uk/learn/tools',
   );
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /nocache/);
-  expect(await (await request.get('/sitemap.xml')).text()).not.toContain('/learn/tools');
+  const sitemapText = await (await request.get('http://127.0.0.1:3101/sitemap.xml')).text();
+  expect(sitemapText).toContain('/learn/tools');
+  expect(sitemapText).not.toContain('/learn/library');
 
   // Verify explicitly excluded Cross-Pillar Connection Map is absent
   await expect(page.getByText(/Cross-Pillar Connection Map/i)).toHaveCount(0);
 });
 
-test('all four interactive prototypes work strictly in page memory with zero storage writes or network transmission', async ({
+test('all four approved tools work strictly in page memory with zero storage writes or network transmission', async ({
   page,
 }) => {
   const externalRequests: string[] = [];
@@ -63,7 +71,7 @@ test('all four interactive prototypes work strictly in page memory with zero sto
 
   await page.goto('/learn/tools');
 
-  // 1. If-Then Obstacle Helper
+  // 1. If-Then Obstacle Helper (inherits upgraded UK four-nation + Childline + Shout UrgentSupport)
   const ifThen = page.locator('#if-then-helper');
   await expect(ifThen.getByRole('heading', { level: 2 })).toHaveText(
     'Planner If–Then Obstacle Support',
@@ -71,14 +79,18 @@ test('all four interactive prototypes work strictly in page memory with zero sto
   await ifThen.getByRole('button', { name: /Stress & support/i }).click();
   await expect(ifThen.getByRole('complementary', { name: 'Urgent mental health support' })).toBeVisible();
   await expect(ifThen).toContainText('116 123');
+  await expect(ifThen).toContainText('0800 1111');
+  await expect(ifThen).toContainText('85258');
+  await expect(ifThen).toContainText('0808 808 8000');
   await ifThen.getByRole('button', { name: /Shift work or caring disruption/i }).click();
   await ifThen.getByRole('button', { name: /Rest or ask for support/i }).click();
   const sentenceText = (await ifThen.locator('output').textContent()) ?? '';
   expect(sentenceText.startsWith('If ')).toBe(true);
   expect(sentenceText.length).toBeLessThanOrEqual(180);
 
-  // 2. Weekly Movement Mix Translator
+  // 2. Weekly Movement Mix Translator (explicitly resolves age 18 boundary)
   const movement = page.locator('#movement-translator');
+  await expect(movement).toContainText('Age 18 boundary');
   await movement.getByRole('button', { name: /Adults aged 65 and over/i }).click();
   await expect(movement).toContainText('only if you are already active');
   await movement.getByRole('button', { name: 'Increase moderate aerobic minutes by 10' }).click();

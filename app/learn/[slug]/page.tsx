@@ -10,6 +10,7 @@ import { UrgentSupport } from '@/components/UrgentSupport';
 import { getLearningGuide, LEARNING_GUIDES, GUIDE_SOURCE_CHECKED_ON, learningGuideHref, type LearningGuide } from '@/lib/education/learningGuides';
 import { GUIDE_AUTHOR, learningGuideBreadcrumbs, learningGuideMetadata, learningGuideSchema } from '@/lib/education/learningGuideMetadata';
 import { parseJourneyConstraint, journeyPlannerHref, journeyExplorerHref, journeyLearnHref } from '@/lib/education/startJourney';
+import { approvedInteractiveToolsEnabled, toolForPillar } from '@/lib/education/tools/publication';
 import '../../landing.css';
 import '../learn.css';
 import './guide.css';
@@ -126,6 +127,11 @@ export default async function LearningGuidePage({ params, searchParams }: Props)
               <p>Adapt a starter idea in your own words. Saving and restoring your plan are choices you make on the device.</p>
               {constraint && <p>Your practical preference continues into the planner.</p>}
               <Link href={planner} prefetch={false} className="hc-text-link">Open the habit planner</Link>
+              {approvedInteractiveToolsEnabled() && (
+                <Link href={toolForPillar(guide.pillar).href} prefetch={false} className="hc-text-link">
+                  Try {toolForPillar(guide.pillar).title}
+                </Link>
+              )}
               <Link href={explorer} prefetch={false} className="hc-text-link">Explore with labels</Link>
               <Link href={journeyLearnHref(guide.pillar, constraint)} prefetch={false} className="hc-text-link">Back to topics and terms</Link>
               <p className="hc-guide-tool-note">The Explorer illustrates chosen settings. Use these sources and appropriate clinical advice when making decisions about your health.</p>

@@ -79,7 +79,7 @@ export function IfThenObstacleHelper() {
       className="hc-tool-card"
     >
       <div className="hc-tool-header">
-        <span className="hc-tool-badge">Prototype 1 · All four pillars</span>
+        <span className="hc-tool-badge">Tool 1 · All four pillars</span>
         <h2 id="ifthen-heading">Planner If–Then Obstacle Support</h2>
         <p className="hc-tool-lead">
           Pair a realistic everyday barrier with a smaller, restful, or practical fallback. The
@@ -208,6 +208,12 @@ export function IfThenObstacleHelper() {
           <button type="button" className="hc-primary-button" onClick={handleCopy}>
             Copy If–Then sentence
           </button>
+          <a
+            href={`/next-step?pillar=${selectedPillar.id === 'Fitness' ? 'fitness' : selectedPillar.id === 'Nutrition' ? 'nutrition' : selectedPillar.id === 'Sleep' ? 'sleep' : 'stress'}`}
+            className="hc-secondary-button"
+          >
+            Open {selectedPillar.label} in Habit Planner
+          </a>
         </div>
         {copyStatus && (
           <p role="status" className="hc-status-note">

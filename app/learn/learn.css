@@ -47,3 +47,13 @@
 .hc-learn-match strong { display: block; }
 .hc-learn-match a { display: inline-block; min-height: 44px; padding: 8px 0; }
 .hc-learn-match a:focus-visible, .hc-learn-search button:focus-visible { outline: var(--hc-focus-width) solid var(--hc-focus-ring); outline-offset: var(--hc-focus-offset); }
+
+.hc-learn-tools-section { margin-top: 48px; padding: 28px; border: 1px solid var(--hc-border); border-radius: var(--hc-radius-md); background: var(--hc-surface); }
+.hc-learn-tools-section h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin-top: 8px; }
+.hc-learn-tools-section > p { margin-top: 12px; color: var(--hc-muted); max-width: 68ch; line-height: 1.65; }
+.hc-learn-tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; list-style: none; padding: 0; margin: 22px 0; }
+.hc-learn-tool-card { display: grid; gap: 6px; padding: 16px; min-height: 100%; border: 1px solid var(--hc-border-strong); border-radius: var(--hc-radius-sm); background: var(--hc-surface-soft); color: var(--hc-ink); text-decoration: none; }
+.hc-learn-tool-card:hover { background: var(--hc-surface-muted); }
+.hc-learn-tool-card:focus-visible { outline: var(--hc-focus-width) solid var(--hc-focus-ring); outline-offset: var(--hc-focus-offset); }
+.hc-learn-tool-card strong { font-size: 1rem; line-height: 1.35; }
+.hc-learn-tool-card span { font-size: 0.875rem; color: var(--hc-muted); line-height: 1.55; }

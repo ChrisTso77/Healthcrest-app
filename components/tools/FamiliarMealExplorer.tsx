@@ -33,7 +33,7 @@ export function FamiliarMealExplorer() {
       className="hc-tool-card"
     >
       <div className="hc-tool-header">
-        <span className="hc-tool-badge">Prototype 4 · Food</span>
+        <span className="hc-tool-badge">Tool 4 · Food</span>
         <h2 id="meal-heading">Familiar-Meal Food Group Explorer</h2>
         <p className="hc-tool-lead">
           Start with culturally varied, budget-friendly everyday meals — using store-cupboard and
@@ -47,7 +47,7 @@ export function FamiliarMealExplorer() {
           <strong>Strictly additive and unscored.</strong> There are no calories, gram counters,
           diet scores, whole-food percentage targets, or &ldquo;good/bad&rdquo; food labels here.
           NHS Eatwell guidance looks at variety across a whole day or week, not perfection on a
-          single plate.
+          single plate (note: Eatwell proportions apply to ages 2 and over, not children under 2).
         </p>
       </div>
 

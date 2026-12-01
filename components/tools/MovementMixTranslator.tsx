@@ -55,7 +55,7 @@ export function MovementMixTranslator() {
       className="hc-tool-card"
     >
       <div className="hc-tool-header">
-        <span className="hc-tool-badge">Prototype 2 · Movement</span>
+        <span className="hc-tool-badge">Tool 2 · Movement</span>
         <h2 id="movement-heading">Weekly Movement Mix Translator</h2>
         <p className="hc-tool-lead">
           Explore how illustrative weekly moderate minutes, vigorous minutes, strength days, and
@@ -65,10 +65,16 @@ export function MovementMixTranslator() {
 
       <div className="hc-tool-disclaimer" role="note" aria-label="Movement translator scope and safety">
         <p>
-          <strong>Adult educational reference only (ages 19–64 and 65+; not for under-18s).</strong>{' '}
-          This tool is not a fitness score, calorie or METs calculator, or personal risk prediction.
-          Speak to a GP or healthcare professional if you have been inactive for a while, have a
-          medical condition, worry about falls, or are unsure what activity is safe for you.
+          <strong>Adult UK CMO educational reference only (ages 19–64 and 65+; not for under-18s).</strong>{' '}
+          <strong>Age 18 boundary:</strong> under UK Chief Medical Officers&rsquo; guidelines, ages
+          5–18 follow the children and young people&rsquo;s guideline (an average of 60 minutes a
+          day across the week plus muscle and bone strengthening) rather than this adult 150-minute
+          tool, so age 18 is not placed into this UK CMO adult category (note: WHO adult guidelines
+          start at age 18; if you are 18, follow UK 5–18 guidance or ask a healthcare professional
+          if unsure). This tool is not a fitness score, calorie or METs calculator, or personal risk
+          prediction. Speak to a GP or healthcare professional if you have been inactive for a
+          while, have a medical condition, worry about falls, or are unsure what activity is safe
+          for you.
         </p>
       </div>
 

@@ -8,6 +8,7 @@ export const ALL_PUBLIC_ROUTES = [
   '/',
   '/start',
   '/learn',
+  '/learn/tools',
   '/learn/movement-and-strength',
   '/learn/balanced-meals',
   '/learn/sleep-routines',
