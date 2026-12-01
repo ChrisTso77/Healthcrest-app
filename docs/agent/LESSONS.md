@@ -45,3 +45,10 @@ Append only when an evidenced mistake warrants a reusable prevention rule.
   browser protections enabled. Require reachable target, policy-specific block and
   no rendered planner; retain same-origin editing as the positive control. All six
   cases pass after this fixture correction; no production policy was loosened.
+
+## 1 December 2026 — Verify dynamic-layout 404 noindex and CSP nonces on live Vercel, not only local next start
+- Mistake: PR #153 (`b5625f7f`) passed local `next start` release smoke and script-nonce parity (`13/13`), yet live Vercel `https://www.healthcrest.uk` failed post-merge `Production release smoke check` (`46612392849`: `Missing page is not marked noindex`) and emitted `0/13` nonces on Next.js framework `<script>` chunks.
+- Evidence: live smoke `46612392849` failure log; direct live HTML inspection of `b5625f7f` and `a2146f85` showing `x-nonce` reached `app/layout.tsx` (JSON-LD carried the nonce) while framework `<script>` tags carried none on Vercel.
+- Root cause: calling `await headers()` in `RootLayout` makes `/_not-found` dynamic on Vercel (suppressing automatic static `noindex` injection unless `app/not-found.tsx` exports `metadata.robots`), and Vercel's edge/serverless routing interacts with `next.config.ts`'s enforced baseline `Content-Security-Policy` differently from local `next start`.
+- Prevention: keep strict CSP in `Content-Security-Policy-Report-Only` mode until live Vercel HTML confirms 100% framework `<script nonce>` parity; always export explicit `robots: { index: false, follow: false }` on `app/not-found.tsx` and fail-closed `generateMetadata()` on gated routes (`/learn/tools`); always execute commit-bound live `Production release smoke check` after every merge.
+

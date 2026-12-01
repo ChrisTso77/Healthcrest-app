@@ -1,8 +1,27 @@
 # Release evidence and remaining launch work
 
-Updated 30 October 2026. This ledger distinguishes completed software releases, build checks and actual launch requirements. A successful deployment does not close legal, editorial, security, accessibility or operational gates. Use [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) for acceptance, [OWNER-LAUNCH-ACTIONS.md](OWNER-LAUNCH-ACTIONS.md) for consolidated operator tasks and [PROGRESS.md](PROGRESS.md) to resume engineering work.
+Updated 1 December 2026. This ledger distinguishes completed software releases, build checks and actual launch requirements. A successful deployment does not close legal, editorial, security, accessibility or operational gates. Use [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) for acceptance, [OWNER-LAUNCH-ACTIONS.md](OWNER-LAUNCH-ACTIONS.md) for consolidated operator tasks and [PROGRESS.md](PROGRESS.md) to resume engineering work.
 
-## Latest verified production release: PR #134
+## Latest verified production release: PR #156 (Phase 1–3 sequential integration, 1 December 2026)
+
+| Release / PR | Merged `main` SHA | Hosted PR CI Run (6/6) | Canonical Live Smoke Run | Notes & Retained Failures |
+| --- | --- | --- | --- | --- |
+| PR #150 (`HC-101` Next.js 16.4.6 & CMS hardening) | `4ae0afc13bb62e23bd356cbdf103ab2a52c59b64` | `46507855127` (PASS) | `46508197835` (PASS) | Superseded PR #148 closed |
+| PR #149 (`HC-103` CI/header hardening + `cross-spawn@7.1.2`) | `b3115b4cd9852e782ba8eadef34abaa462112a73` | `46590052609` (PASS) | `46591714932` (PASS) | Fixed overnight Critical `GHSA-ghv9-86vm-4v8m` |
+| PR #151 (`HC-102` Explorer V2 a11y & responsive) | `2371da71078c33b626d4df4df3f93d3f228a9132` | `46592912058` (PASS) | `46593024017` (PASS) | Body Scanner SHA-256 unchanged |
+| PR #152 (`HC-202` Stress `UrgentSupport` restore) | `e2e754fc5ae9669aa169deadfbe3eef31ccf4c93` | PASS | `46610679822` (PASS) | Live `/engine?pillar=stress` verified |
+| PR #153 (`HC-201` Report-Only nonce CSP) | `b5625f7f30148bded71351072620f04502717802` | `46610657264` (PASS) | `46612392849` (**FAIL — retained**) | Caught Vercel dynamic-layout 404 `noindex` regression; fixed immediately in PR #157 |
+| PR #157 (Hotfix 404 `noindex` & request CSP header) | `a2146f85b843a98498d3906c269db54170db3774` | `46649639202` (PASS) | `46651395088` (PASS) | Restored 24/24 live smoke; Report-Only kept non-enforcing after observing `0/13` framework script nonces on Vercel |
+| PR #154 (`HC-201` Model 2 Planner confidentiality) | `c9ef837596b91d94235a9fd92ddd75b1fae0f18a` | `46651480172` (PASS) | `46654902203` (PASS) | Zero Planner `localStorage.setItem`; live `/next-step` verified |
+| PR #155 (`HC-301` Design tokens & UI/UX polish) | `db4c14a4b1fbbcd560f75e5f7589289ebfcb11f0` | `46655170430` (PASS) | `46657108608` (PASS) | Initial CI `212ms` TBT (`142479926985`) retained; paired diagnostic + `46655170430` (`132ms` TBT) passed with unchanged `200ms` budget |
+| **PR #156 (`HC-302` 4 gated interactive prototypes)** | **`eee7ea3e4b573445dd9394b7dc1195658c4b2726`** | **`46657334765` (PASS)** | **`46659794825` (PASS)** | Live `/learn/tools` verified HTTP `404`, `noindex`, zero title/content leak, excluded from sitemap |
+| **PR #158 (`HC-401` all-13-routes a11y suite & manual device matrix)** | **`35cb1eda41d400298812eea4998c4e280dcc4277`** | **`46660662238` (PASS)** | **`46667626037` (PASS)** | All-13-routes WCAG 2.2 AA Playwright suite + manual physical-device/AT matrix added; transient Ubuntu mirror failure on initial Playwright run resolved on rerun |
+
+- **Branch protection:** GitHub ruleset `protect-main-production` (`28425220`) active on `main` (zero bypass actors, 6 required CI checks, strict up-to-date branches, squash merge).
+- **Rescued historical evidence:** Expiring 16 Nov CI artifacts from run `43943472964` (`6598a05e`) archived privately outside the repository with 112 SHA-256 checksums (`SHA256SUMS.txt`).
+- **Coverage limits unchanged:** Clinical content renewals (`G1–G4`, `S1–S8`, `C1`, `B1`), L01 independent qualified human review, D01/D02/D03 provider/disclosure/retention evidence, D07/L09 current Windows backup freshness/off-device copy/isolated restore rehearsal/rollback drill, and D09 physical-device/AT matrix remain **OPEN / NOT VERIFIED**.
+
+## Historical verified production release: PR #134
 
 | Evidence | Recorded result |
 | --- | --- |
