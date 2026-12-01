@@ -3,7 +3,7 @@
 import { HabitWeekCalendar } from '@/components/HabitWeekCalendar';
 import { HabitWeekSummary } from '@/components/HabitWeekSummary';
 import { HabitWeekRollover } from '@/components/HabitWeekRollover';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createHabitWeek, summarizeHabitWeek, DAY_CHOICES, formatDay, localDate, weekDayDate, type HabitDay, type HabitWeek } from '@/lib/education/habitWeek';
 
 export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, hasUnsavedChanges, onStartNextWeek, onDownloadBackup }: {
@@ -23,6 +23,11 @@ export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, 
   const heading = useRef<HTMLHeadingElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (confirmClear) keepButton.current?.focus();
+  }, [confirmClear]);
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,7 +78,7 @@ export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, 
         </form>
       ) : (
         <>
-          <div className="hc-week-action" aria-label="Action for this week">
+          <div className="hc-week-action" role="region" aria-label="Action for this week">
             <p><strong>{formatDay(week.startDate)} to {formatDay(weekDayDate(week.startDate, 6))}</strong></p>
             <p className="hc-week-chosen">{week.action}</p>
             {week.cue.trim() && <p>When: {week.cue}</p>}
@@ -126,7 +131,7 @@ export function HabitWeekPlan({ week, draft, onChange, onUseNextAction, onSave, 
           {!confirmClear ? <button type="button" ref={clearButton} onClick={() => setConfirmClear(true)}>Clear this week to start another</button> : (
             <div className="hc-week-confirm" role="group" aria-label="Clear this week confirmation">
               <p>Clear this pillar’s current week and its check-ins from this page? Download your next step below first if you want a separate copy. Your saved copy changes only when you save again. Your draft action and extra reflection notes will stay.</p>
-              <button type="button" onClick={() => { setConfirmClear(false); requestAnimationFrame(() => clearButton.current?.focus()); }}>Keep this week</button>
+              <button type="button" ref={keepButton} onClick={() => { setConfirmClear(false); requestAnimationFrame(() => clearButton.current?.focus()); }}>Keep this week</button>
               <button type="button" onClick={clear}>Clear current week</button>
             </div>
           )}

@@ -22,11 +22,13 @@ body {
   }
 }
 
-/* Short windows (including zoomed desktops) scroll the complete Explorer.
+/* Short windows (including landscape phones and zoomed desktops) scroll the complete Explorer.
    Keep enough layout space for the wrapping header, overview, dock and footer. */
-@media (max-height: 400px) {
+@media (max-height: 520px) {
   .hc-engine {
     height: max(100dvh, 52rem);
+    overflow-x: clip;
+    overflow-y: visible;
   }
   .hc-engine [role="region"][aria-label="Scenario summary"],
   .hc-engine [role="region"][aria-label="Camera controls"] {

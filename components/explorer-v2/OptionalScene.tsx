@@ -38,6 +38,7 @@ export default function OptionalScene({
       <SceneBoundary>
         <div
           className="ev2-canvas"
+          role="region"
           aria-label="Optional abstract 3D illustration"
         >
           <Canvas

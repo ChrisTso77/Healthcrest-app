@@ -1,7 +1,21 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
+function contrastRatio(firstColor: string, secondColor: string) {
+  const luminance = (color: string) => {
+    const channels = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    expect(channels, 'An opaque sRGB outline/surrounding surface must be measurable').not.toBeNull();
+    const values = channels!.slice(1).map(value => {
+      const channel = Number(value) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+  };
+  const first = luminance(firstColor), second = luminance(secondColor);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 // Test the rendered outline against the surrounding surface, outside the control.
-async function expectFocusRing(control: Locator, minimumContrast = 3, ring = control) {
+async function expectFocusRing(control: Locator, minimumContrast = 3, ring = control, extraSurfaces: string[] = []) {
   await control.scrollIntoViewIfNeeded();
   await control.focus();
   await expect(control).toBeFocused();
@@ -18,21 +32,27 @@ async function expectFocusRing(control: Locator, minimumContrast = 3, ring = con
     return { color: style.outlineColor, style: style.outlineStyle,
       width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset), background };
   });
-  const luminance = (color: string) => {
-    const channels = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
-    expect(channels, 'An opaque sRGB outline/surrounding surface must be measurable').not.toBeNull();
-    const values = channels!.slice(1).map(value => {
-      const channel = Number(value) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
-  };
-  const first = luminance(appearance.color), second = luminance(appearance.background);
-  const contrast = (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
   expect(appearance.style).toBe('solid');
   expect(appearance.width).toBeGreaterThanOrEqual(3);
   expect(appearance.offset).toBeGreaterThanOrEqual(3);
-  expect(contrast, 'Rendered outline contrast against ' + appearance.background).toBeGreaterThanOrEqual(minimumContrast);
+  expect(contrastRatio(appearance.color, appearance.background), 'Rendered outline contrast against ' + appearance.background).toBeGreaterThanOrEqual(minimumContrast);
+  for (const surface of extraSurfaces) {
+    expect(contrastRatio(appearance.color, surface), 'Rendered outline contrast against ' + surface).toBeGreaterThanOrEqual(minimumContrast);
+  }
+}
+
+export async function checkEngineDarkStageFocus(page: Page, route = '/engine', testInfo?: TestInfo, screenshots = false) {
+  await page.goto(route + '#explore');
+  await page.keyboard.press('Tab');
+  const optional3d = page.getByRole('button', { name: 'Explore optional 3D', exact: true });
+  // Check against both the outer stage colour (#123e35) and lighter gradient centre (#22584a).
+  await expectFocusRing(optional3d, 7, optional3d, ['rgb(34, 88, 74)']);
+  const box = await optional3d.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  if (screenshots && testInfo) {
+    await testInfo.attach('engine-dark-stage-focus-' + page.viewportSize()!.width, { body: await page.screenshot(), contentType: 'image/png' });
+  }
 }
 
 export async function checkPublicFocus(page: Page, testInfo: TestInfo, screenshots = false) {
@@ -73,4 +93,6 @@ export async function checkPublicFocus(page: Page, testInfo: TestInfo, screensho
   await page.keyboard.press('Space');
   await expect(radio).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await checkEngineDarkStageFocus(page, '/engine', testInfo, screenshots);
 }

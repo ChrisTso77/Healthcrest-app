@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { checkEngineDarkStageFocus } from "./focus-appearance";
 const publicExperience = process.env.HEALTHCREST_EXPLORER_PUBLIC === "1";
 const route = publicExperience ? "/engine" : "/prototype/explorer-v2";
 test("onboarding start, skip, return and reopen without durable storage", async ({
@@ -594,4 +595,103 @@ for (const width of [390, 1440])
     .toHaveAccessibleDescription("0–100 %. Illustrative setting, not a validated diet target.");
   await page.getByRole("button", { name: "Close settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Settings & scenarios", exact: true })).toBeFocused();
+});
+
+test("keyboard-only Tab reaches and opens Advanced summary in Settings drawer without duplicate status regions", async ({
+  page,
+}) => {
+  await page.goto(route + "#explore");
+  await expect(page.locator(".ev2-copy")).not.toHaveAttribute("aria-live");
+  const trigger = page.getByRole("button", {
+    name: "Settings & scenarios",
+    exact: true,
+  });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("aria-modal", "true");
+  await expect(page.locator('[role="status"]')).toHaveCount(1);
+
+  const summary = dialog.locator("summary", {
+    hasText: "Advanced · other inputs and full scenarios",
+  });
+  let reachedSummary = false;
+  for (let i = 0; i < 12; i += 1) {
+    if (
+      await summary.evaluate((node) => node === document.activeElement)
+    ) {
+      reachedSummary = true;
+      break;
+    }
+    await page.keyboard.press("Tab");
+  }
+  expect(reachedSummary).toBe(true);
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(summary.locator("..")).toHaveAttribute("open", "");
+  await expect(
+    dialog.getByRole("button", { name: "Reset all example values", exact: true }),
+  ).toBeVisible();
+});
+
+test("dismissing initial onboarding moves focus off document.body and habit selection focuses updated heading", async ({
+  page,
+}) => {
+  for (const buttonName of ["Start exploring", "Skip introduction"]) {
+    await page.goto(route);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() => dialog.evaluate((node) => node.matches(":modal")))
+      .toBe(true);
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await dialog.getByRole("button", { name: buttonName, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#ev2-title")).toBeFocused();
+    expect(
+      await page.evaluate(() => document.activeElement !== document.body),
+    ).toBe(true);
+  }
+
+  await page
+    .getByRole("navigation", { name: "Choose a habit" })
+    .getByRole("button", { name: /^Sleep/ })
+    .click();
+  await expect(page.locator("#ev2-title")).toHaveText("Sleep");
+  await expect(page.locator("#ev2-title")).toBeFocused();
+});
+
+test("dark-stage focus appearance meets high contrast on optional 3D control", async ({
+  page,
+}) => {
+  await checkEngineDarkStageFocus(page, route);
+});
+
+test("reduced-motion optional 3D control stays honest and explains why motion stays paused", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(route + "#explore");
+  await page.getByRole("button", { name: "Explore optional 3D", exact: true }).click();
+  await expect(page.locator("canvas")).toBeVisible({ timeout: 30000 });
+  const playButton = page.getByRole("button", {
+    name: "Play illustration motion",
+    exact: true,
+  });
+  await expect(playButton).toHaveAttribute("aria-pressed", "false");
+  await playButton.click();
+  const pausedByDevice = page.getByRole("button", {
+    name: "Motion paused by reduced-motion setting",
+    exact: true,
+  });
+  await expect(pausedByDevice).toBeVisible();
+  await expect(pausedByDevice).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    page.getByRole("button", { name: "Pause illustration motion", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator("[data-motion-paused=false]")).toHaveAttribute(
+    "data-reduced-motion",
+    "true",
+  );
 });

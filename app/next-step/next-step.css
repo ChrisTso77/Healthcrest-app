@@ -29,6 +29,7 @@
 .hc-plan-guidance .hc-lead { color: var(--hc-on-dark); font-size: 20px; }
 .hc-plan-guidance p { font-size: 15px; }
 .hc-plan-guidance .hc-text-link { color: var(--hc-accent-soft); overflow-wrap: anywhere; }
+.hc-plan-guidance .hc-text-link:hover { color: var(--hc-accent-soft-hover); }
 @media (max-width: 800px) {
   .hc-plan-grid { grid-template-columns: 1fr; }
   .hc-plan-main { padding-top: 40px; }
@@ -89,7 +90,7 @@
 .hc-plan-return-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 18px; }
 .hc-plan-return-actions button { min-height: 44px; padding: 10px 14px; border-radius: 9px; border: 1px solid #7c906b; background: var(--hc-surface); color: var(--hc-ink); font: inherit; cursor: pointer; }
 .hc-plan-return-actions button + button { margin-left: 10px; }
-.hc-plan-return-actions a { font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.hc-plan-return-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 0; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .hc-plan-return .hc-plan-unsaved { margin-top: 18px; font-weight: 600; }
 .hc-week-quick-save { margin-top: 22px; padding: 18px; border-radius: 10px; background: var(--hc-surface-muted); }
 #return-to-plan:focus-visible, .hc-plan-return-actions button:focus-visible, .hc-plan-return-actions a:focus-visible { outline: var(--hc-focus-width) solid var(--hc-focus-ring); outline-offset: var(--hc-focus-offset); }
@@ -160,6 +161,7 @@
 .hc-week-summary-jump { margin-top: 18px; }
 .hc-week-summary-choices > button:focus-visible { outline: var(--hc-focus-width) solid var(--hc-focus-ring); outline-offset: var(--hc-focus-offset); }
 @media (max-width: 400px) { .hc-week-summary { padding: 14px; } .hc-week-summary-facts > div { padding: 6px; } }
+@media (max-width: 380px) { .hc-week-summary-facts { grid-template-columns: 1fr; } }
 @media print { .hc-print-week-summary ul { list-style: none; padding: 0; } .hc-print-week-summary li + li { margin-top: 3pt; } }
 
 /* Evidence stays next to the plan, with a shortcut for narrow layouts. */

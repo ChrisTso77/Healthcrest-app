@@ -60,6 +60,10 @@
   outline: 3px solid #a55a12;
   outline-offset: 4px;
 }
+.ev2 .ev2-stage :focus-visible {
+  outline: 3px solid #e9f2c8;
+  outline-offset: 4px;
+}
 .ev2-header {
   max-width: 1340px;
   margin: auto;
@@ -294,8 +298,8 @@
   color: #d9e8dc;
   border-color: #6b8a77;
   font-size: 11px;
-  min-height: 36px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 10px 12px;
 }
 .ev2-stage .ev2-section-head button:hover {
   background: #285346;
@@ -338,10 +342,10 @@
   color: #c3d8c8;
 }
 .ev2-orbit-value strong {
-  font-size: 70px;
+  font-size: clamp(44px, 14vw, 70px);
   line-height: 1.1;
   font-weight: 400;
-  letter-spacing: -4px;
+  letter-spacing: -0.05em;
   color: #f0f6e8;
 }
 .ev2-orbit-value small {
@@ -673,7 +677,7 @@
     font-size: 24px;
   }
   .ev2-brand span {
-    font-size: 9px;
+    font-size: 11px;
     letter-spacing: 0;
   }
   .ev2-header > div {
@@ -682,7 +686,7 @@
     align-items: flex-end;
   }
   .ev2-tag {
-    font-size: 9px;
+    font-size: 11px;
   }
   .ev2-header button {
     font-size: 12px;
@@ -803,6 +807,11 @@
   }
   .ev2-canvas {
     height: 260px;
+  }
+}
+@media (max-width: 380px) {
+  .ev2-values {
+    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

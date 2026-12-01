@@ -9,9 +9,24 @@ type ModalDialogProps = {
   className?: string;
   initiallyOpen?: boolean;
   ready?: boolean;
+  fallbackFocusId?: string;
 };
 
-export function ModalDialog({ children, labelledBy, onClose, className = '', initiallyOpen = false, ready = true }: ModalDialogProps) {
+function isInsideClosedDetails(element: HTMLElement): boolean {
+  let parent = element.parentElement;
+  while (parent) {
+    if (parent instanceof HTMLDetailsElement && !parent.open) {
+      const firstSummary = Array.from(parent.children).find(
+        (child) => child.tagName === 'SUMMARY'
+      );
+      if (!firstSummary || !firstSummary.contains(element)) return true;
+    }
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
+export function ModalDialog({ children, labelledBy, onClose, className = '', initiallyOpen = false, ready = true, fallbackFocusId }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -23,18 +38,29 @@ export function ModalDialog({ children, labelledBy, onClose, className = '', ini
 
     return () => {
       if (dialog.open) dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) {
+      if (
+        trigger instanceof HTMLElement &&
+        trigger !== document.body &&
+        trigger !== document.documentElement &&
+        !dialog.contains(trigger) &&
+        trigger.isConnected
+      ) {
         trigger.focus({ preventScroll: true });
+      } else if (fallbackFocusId) {
+        const fallback = document.getElementById(fallbackFocusId);
+        if (fallback instanceof HTMLElement && fallback.isConnected) {
+          fallback.focus({ preventScroll: true });
+        }
       }
     };
-  }, [ready]);
+  }, [ready, fallbackFocusId]);
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={labelledBy}
       open={initiallyOpen || undefined}
-      aria-modal={initiallyOpen ? undefined : true}
+      aria-modal={ready ? true : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -42,9 +68,14 @@ export function ModalDialog({ children, labelledBy, onClose, className = '', ini
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-          'button, a[href], input, select, textarea, [tabindex]'
+          'button, a[href], input, select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"])'
         )).filter((element) =>
-          element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0
+          element.tabIndex >= 0 &&
+          !element.matches(':disabled') &&
+          !element.closest('[hidden], [inert]') &&
+          !isInsideClosedDetails(element) &&
+          element.getClientRects().length > 0 &&
+          getComputedStyle(element).visibility !== 'hidden'
         );
         const first = controls[0];
         const last = controls[controls.length - 1];
@@ -52,7 +83,7 @@ export function ModalDialog({ children, labelledBy, onClose, className = '', ini
           event.preventDefault();
           return;
         }
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {

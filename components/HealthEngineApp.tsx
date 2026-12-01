@@ -260,7 +260,7 @@ export default function HealthEngineApp({ educationPreview = false, initialScene
           <ShieldAlert aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-amber-400" />
           <span>Important information</span>
         </button>
-        <Link href="/privacy" prefetch={false} className="pointer-events-auto col-span-2 justify-self-end rounded px-2 py-1 text-slate-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-emerald-300">Privacy choices</Link>
+        <Link href="/privacy" prefetch={false} className="pointer-events-auto col-span-2 inline-flex min-h-7 items-center justify-self-end rounded px-2 py-1 text-slate-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-emerald-300 xl:min-h-11">Privacy choices</Link>
       </footer>
 
       {/* ------------------------------------------------------------------ */}

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { checkEngineDarkStageFocus } from "./focus-appearance";
 const integrated = process.env.HEALTHCREST_EXPLORER_PUBLIC === "1";
 test.skip(!integrated, "Run with playwright.explorer-integration.config.ts");
 
@@ -238,3 +239,55 @@ test("first paint exposes the introduction and returning hash skips it before cl
     "Small habits. A bigger picture.",
   );
 });
+
+test("public /engine dark-stage controls meet high-contrast focus appearance", async ({
+  page,
+}) => {
+  await checkEngineDarkStageFocus(page, "/engine");
+});
+
+for (const viewport of [
+  { width: 932, height: 430 },
+  { width: 915, height: 412 },
+]) {
+  test(`original Explorer avoids collapse and overlap at landscape ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/engine?experience=original&view=2d");
+    const overview = page.getByRole("region", {
+      name: "2D health overview",
+      exact: true,
+    });
+    await expect(overview).toBeVisible();
+    const dock = page
+      .getByRole("button", { name: /Explore habits & scenarios/i })
+      .locator("..");
+    await expect
+      .poll(async () => {
+        const headerBox = await page.locator("header").boundingBox();
+        const overviewBox = await overview.boundingBox();
+        const dockBox = await dock.boundingBox();
+        const footerBox = await page.locator("footer").boundingBox();
+        if (!headerBox || !overviewBox || !dockBox || !footerBox) return false;
+        return (
+          overviewBox.height >= 180 &&
+          overviewBox.y >= headerBox.y + headerBox.height &&
+          overviewBox.y + overviewBox.height <= dockBox.y &&
+          dockBox.y + dockBox.height <= footerBox.y
+        );
+      })
+      .toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const privacyLink = page
+      .locator("footer")
+      .getByRole("link", { name: "Privacy choices", exact: true });
+    await privacyLink.scrollIntoViewIfNeeded();
+    const privacyBox = (await privacyLink.boundingBox())!;
+    expect(privacyBox.height).toBeGreaterThanOrEqual(24);
+  });
+}

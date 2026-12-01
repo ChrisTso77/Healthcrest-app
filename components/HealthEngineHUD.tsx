@@ -273,7 +273,7 @@ export const HealthEngineHUD: FC<HealthEngineHUDProps> = ({
           <h3 className="font-semibold text-emerald-300">{pillarGuide.heading}</h3>
           <p className="text-slate-300">{pillarGuide.goal}</p>
           <p className="text-slate-300"><strong>One possible first step: </strong>{pillarGuide.firstStep}</p>
-          <button type="button" onClick={onGuideOpen} className="text-emerald-300 underline underline-offset-4">
+          <button type="button" onClick={onGuideOpen} className="inline-flex min-h-11 items-center py-2 text-emerald-300 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-emerald-300">
             Why this matters
           </button>
         </section>
