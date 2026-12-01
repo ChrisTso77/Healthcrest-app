@@ -241,6 +241,13 @@ export function ExplorerPrototype({
           dispatch={scannerDispatch}
           onOriginalView={returnToExplorer}
         />
+        <aside
+          aria-label="Body Scanner educational and age scope"
+          className="absolute inset-x-0 bottom-0 z-20 border-t border-slate-700 bg-slate-950/95 px-4 py-2 text-xs leading-snug text-slate-200 sm:px-6"
+        >
+          Illustrative adult educational model only — not a medical scan,
+          diagnostic tool or paediatric assessment (not designed for under-18s).
+        </aside>
       </main>
     );
   return (
@@ -613,9 +620,11 @@ export function ExplorerPrototype({
           {drawer ? "" : notice}
         </p>
         <footer className="ev2-footer">
-          {reviewMode ? "Educational prototype" : "Educational Explorer"} · no
-          account required · example settings stay in page memory only. Reload
-          resets them. Not a medical assessment.{" "}
+          {reviewMode ? "Educational prototype" : "Educational Explorer"} · adult
+          educational reference (children and young people aged 5–18 have
+          different UK CMO movement and NHS sleep ranges) · no account required
+          · example settings stay in page memory only. Reload resets them. Not a
+          medical assessment.{" "}
           <details className="ev2-original-link">
             <summary>Compare with the original Explorer</summary>
             <p>

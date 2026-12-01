@@ -13,7 +13,7 @@ export const FALLBACK_PRESETS: CanonicalScenarioPreset[] = ([
       "sleepDuration": 8,
       "wholeFoodRatio": 80,
       "stressLevel": 2,
-      "alcoholUnits": 2
+      "alcoholUnits": 0
     },
     "cameraShot": "shot-1-orbit"
   },
@@ -43,7 +43,7 @@ export const FALLBACK_PRESETS: CanonicalScenarioPreset[] = ([
       "sleepDuration": 8,
       "wholeFoodRatio": 80,
       "stressLevel": 3,
-      "alcoholUnits": 4
+      "alcoholUnits": 0
     },
     "cameraShot": "shot-1-orbit"
   },
@@ -101,7 +101,7 @@ export const FALLBACK_PRESETS: CanonicalScenarioPreset[] = ([
       "aerobicMins": 200,
       "strengthDays": 3,
       "sleepDuration": 8.5,
-      "wholeFoodRatio": 90,
+      "wholeFoodRatio": 75,
       "stressLevel": 1,
       "alcoholUnits": 0
     },

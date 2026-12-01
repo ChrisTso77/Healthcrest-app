@@ -60,6 +60,9 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   const [confirmRemove, setConfirmRemove] = useState(false);
   const removeButton = useRef<HTMLButtonElement>(null);
   const keepButton = useRef<HTMLButtonElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  const keepClearButton = useRef<HTMLButtonElement>(null);
   const [planRevision, setPlanRevision] = useState(0);
   const id = useId();
   const option = options.find(item => item.key === selected)!;
@@ -82,7 +85,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function requestRestore(origin: RestoreOrigin) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setStatus('');
     if (unsavedChanges) {
       setRestoreRequest({ origin, stage: 'confirm' });
@@ -91,7 +94,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function restoreDraft(origin: RestoreOrigin) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setRestoreRequest(null);
     try {
       const saved = parseSavedHabitDraft(window.localStorage.getItem(HABIT_DRAFT_KEY));
@@ -140,7 +143,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function importBackup(saved: SavedHabitDraft) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setPlanRevision(current => current + 1);
     setDrafts(saved.drafts);
     setSelected(saved.selected);
@@ -158,7 +161,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
 
   function downloadBackup() {
     setRestoreRequest(null);
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     try {
       downloadHabitBackup({ version: 3, selected, drafts });
       setUnsavedChanges(false);
@@ -169,11 +172,50 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
   }
 
   function startNextWeek(week: HabitWeek) {
-    setConfirmRemove(false);
+    setConfirmRemove(false); setConfirmClear(false);
     setDrafts(current => ({ ...current, [selected]: { ...current[selected], action: week.action, cue: week.cue, support: week.support, week } }));
     setUnsavedChanges(true);
     setRestoreRequest(null);
     setStatus('New week started in page memory. Download an all-pillar JSON backup to keep it.');
+  }
+
+  function hasPageContent() {
+    if (unsavedChanges) return true;
+    const defaults = initialDrafts();
+    return (Object.keys(defaults) as HabitPillar[]).some(pillar => {
+      const current = drafts[pillar];
+      const base = defaults[pillar];
+      return current.action !== base.action || current.cue !== '' || current.support !== '' || current.reflection !== '' || current.week !== null;
+    });
+  }
+
+  function requestClearPage() {
+    setRestoreRequest(null);
+    setConfirmRemove(false);
+    setStatus('');
+    if (hasPageContent()) {
+      setConfirmClear(true);
+      requestAnimationFrame(() => keepClearButton.current?.focus());
+    } else {
+      setStatus('Current page inputs are already at their starting state. No legacy browser copy, downloaded files or browser history were changed.');
+      requestAnimationFrame(() => clearButton.current?.focus());
+    }
+  }
+
+  function clearPageNow() {
+    if (!confirmClear) return;
+    setDrafts(initialDrafts());
+    setPlanRevision(current => current + 1);
+    setUnsavedChanges(false);
+    setConfirmClear(false);
+    setRestoreRequest(null);
+    setConfirmRemove(false);
+    setStatus('Current page inputs cleared from page memory for all four habits. Any legacy browser copy, previously downloaded files, printed copies and browser history are unchanged.');
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id + '-action');
+      if (target) target.focus();
+      else clearButton.current?.focus();
+    });
   }
 
   function removeLegacyDraft() {
@@ -257,14 +299,30 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
             aria-describedby={restoreRequest?.origin === 'return' && restoreRequest.stage === 'error' ? id + '-restore-return-error' : undefined}>Restore legacy saved copy</button>
           {restorePrompt('return')}
           <a href="#seven-day-plan">Go to the current week on this page</a>
+          <button type="button" ref={clearButton} onClick={requestClearPage}
+            aria-expanded={confirmClear}
+            aria-controls={confirmClear ? id + '-clear-confirmation' : undefined}>Clear page now</button>
         </div>
+        {confirmClear && <div id={id + '-clear-confirmation'} role="group" aria-labelledby={id + '-clear-title'} className="hc-plan-removal">
+          <h3 id={id + '-clear-title'}>Clear current page inputs now?</h3>
+          <p id={id + '-clear-scope'}>This clears all drafts, reflection notes and seven-day check-ins currently in page memory across all four habits. It does not remove any legacy browser copy, previously downloaded files, printed copies or browser history.</p>
+          <p>Download an all-pillar JSON backup first if you want to keep your current edits.</p>
+          <div className="hc-plan-save-actions">
+            <button type="button" ref={keepClearButton} onClick={() => {
+              setConfirmClear(false);
+              setStatus('Clear page cancelled. Your current edits are unchanged.');
+              requestAnimationFrame(() => clearButton.current?.focus());
+            }}>Keep my edits</button>
+            <button type="button" aria-describedby={id + '-clear-scope'} onClick={clearPageNow}>Yes, clear page now</button>
+          </div>
+        </div>}
         <p className="hc-plan-unsaved" aria-live="polite">{unsavedChanges ? 'You have unexported page edits. Download an all-pillar JSON backup to keep them.' : 'Plans stay in page memory only. Download an all-pillar JSON backup after editing to keep a copy.'}</p>
-        <p className="hc-plan-storage">Reloading, closing the tab, mobile tab suspension or Back/Forward navigation may discard unexported page edits. Export a JSON backup first if you want to keep your plan. On a shared device, close this tab when finished and keep any downloaded backups or printed copies private.</p>
+        <p className="hc-plan-storage">Reloading, closing the tab, mobile tab suspension or Back/Forward navigation may discard unexported page edits. Export a JSON backup first if you want to keep your plan. On a shared device, use Clear page now or close this tab when finished, and keep any downloaded backups or printed copies private.</p>
       </section>
       <div role="group" aria-label="Choose a habit pillar" className="hc-plan-choices">
         {options.map(item => (
           <button key={item.key} type="button" aria-pressed={selected === item.key}
-            onClick={() => { setSelected(item.key); setConfirmRemove(false); setRestoreRequest(null); setStatus(''); }}>
+            onClick={() => { setSelected(item.key); setConfirmRemove(false); setConfirmClear(false); setRestoreRequest(null); setStatus(''); }}>
             {item.label}
             <HabitSelectionMark selected={selected === item.key} />
           </button>
@@ -274,6 +332,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
       <HabitDraftOverview drafts={drafts} pillars={options} selected={selected} onOpen={pillar => {
         setRestoreRequest(null);
         setConfirmRemove(false);
+        setConfirmClear(false);
         setSelected(pillar);
         setStatus('');
         requestAnimationFrame(() => {

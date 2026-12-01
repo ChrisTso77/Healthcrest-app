@@ -3,7 +3,7 @@ import { deriveVisualState } from './deriveVisualState';
 
 const colourNames: Record<string, string> = {
   '#10B981': 'Emerald', '#EF4444': 'Red', '#F59E0B': 'Amber',
-  '#06B6D4': 'Cyan', '#8B5CF6': 'Violet', '#6366F1': 'Indigo',
+  '#06B6D4': 'Cyan', '#38BDF8': 'Sky blue', '#8B5CF6': 'Violet', '#6366F1': 'Indigo',
 };
 
 export function explainVisualState(state: State) {
@@ -11,7 +11,7 @@ export function explainVisualState(state: State) {
   const visual = deriveVisualState(p, state.activeScene);
   const inputs = {
     fitness: ['Weekly aerobic activity: ' + p.aerobicVolume + ' minutes/week.'],
-    nutrition: ['Whole-food setting: ' + p.wholeFoodRatio + '%.', 'Other food-pattern input: processed-food frequency setting ' + p.upfFrequency + '.'],
+    nutrition: ['Food variety setting: ' + p.wholeFoodRatio + '%.', 'Other food-pattern input: processed-food frequency setting ' + p.upfFrequency + '.'],
     sleep: ['Sleep duration: ' + p.sleepDuration + ' hours/night.'],
     stress: ['Perceived stress: ' + p.perceivedStress + ' out of 10.'],
     system: [
@@ -29,7 +29,7 @@ export function explainVisualState(state: State) {
     inputs: inputs[state.activeScene],
     shortInput: state.activeScene === 'sleep' ? p.sleepDuration + 'h sleep'
       : state.activeScene === 'fitness' ? p.aerobicVolume + ' min/week'
-        : state.activeScene === 'nutrition' ? p.wholeFoodRatio + '% food setting'
+        : state.activeScene === 'nutrition' ? p.wholeFoodRatio + '% food variety setting'
           : state.activeScene === 'stress' ? 'Stress ' + p.perceivedStress + '/10'
             : 'Activity · sleep · stress',
   };

@@ -71,6 +71,20 @@ export default async function LearningGuidePage({ params, searchParams }: Props)
             <h2 id="guide-takeaways">At a glance</h2>
             <ul>{guide.takeaways.map(text => <li key={text}>{text}</li>)}</ul>
           </section>
+          {guide.pillar === 'Fitness' && (
+            <aside aria-label="Age scope: adults and under-18s" className="hc-guide-age-scope">
+              <h2>Age scope: adults vs children and young people</h2>
+              <p>The weekly movement ranges in this guide (at least 150 minutes of moderate or 75 minutes of vigorous activity plus 2 strengthening days) follow UK CMO and NHS guidance for adults aged 19–64 (and 65+ alongside balance and flexibility).</p>
+              <p>Children and young people aged 5–18 follow different UK CMO and NHS guidance: an average of at least 60 minutes of moderate-to-vigorous physical activity per day across the week, plus a variety of activities that strengthen muscles and bones. <a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-children-and-young-people/" target="_blank" rel="noopener noreferrer">NHS: physical activity guidelines for children and young people (ages 5–18)<span className="hc-visually-hidden"> (opens in a new tab)</span></a>.</p>
+            </aside>
+          )}
+          {guide.pillar === 'Sleep' && (
+            <aside aria-label="Age scope: adults and under-18s" className="hc-guide-age-scope">
+              <h2>Age scope: adults vs children and young people</h2>
+              <p>The 7–9 hour range discussed in this guide reflects general UK NHS guidance for adults. Children and young people typically need more sleep to support growth and daily functioning: around 9–12 hours per night for ages 6–12 and 8–10 hours per night for ages 13–18.</p>
+              <p>If a child or teenager has persistent sleep difficulties affecting mood, school or daily life, speak with a GP, school nurse or health visitor, or consult <a href="https://www.nhs.uk/every-mind-matters/mental-health-issues/sleep/" target="_blank" rel="noopener noreferrer">NHS sleep guidance<span className="hc-visually-hidden"> (opens in a new tab)</span></a>.</p>
+            </aside>
+          )}
           {guide.pillar === 'Fitness' && <MovementOptions />}
           {guide.pillar === 'Stress' && <div id="urgent-support" tabIndex={-1} className="hc-guide-urgent"><UrgentSupport headingLevel={2} /></div>}
           <nav aria-label="In this guide" className="hc-guide-contents">

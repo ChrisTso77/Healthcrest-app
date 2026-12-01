@@ -40,17 +40,27 @@ describe('deriveVisualState', () => {
     expect(result.meshDistortion).toBe(0.8);
   });
 
-  test('renders poor nutrition state as red', () => {
-    const result = deriveVisualState(
+  test('renders lower food-variety nutrition setting in neutral sky blue rather than red', () => {
+    const lowVariety = deriveVisualState(
       { ...baseline, wholeFoodRatio: 39 },
       'nutrition'
     );
 
-    expect(result.coreColor).toBe('#EF4444');
-    expect(result.meshDistortion).toBe(0.7);
+    expect(lowVariety.coreColor).toBe('#38BDF8');
+    expect(lowVariety.coreColor).not.toBe('#EF4444');
+    expect(lowVariety.meshDistortion).toBe(0.7);
+
+    const higherFrequency = deriveVisualState(
+      { ...baseline, upfFrequency: 4 },
+      'nutrition'
+    );
+
+    expect(higherFrequency.coreColor).toBe('#38BDF8');
+    expect(higherFrequency.coreColor).not.toBe('#EF4444');
+    expect(higherFrequency.meshDistortion).toBe(0.7);
   });
 
-  test('renders favourable nutrition state as cyan', () => {
+  test('renders higher food-variety nutrition setting as cyan', () => {
     const result = deriveVisualState(
       baseline,
       'nutrition'

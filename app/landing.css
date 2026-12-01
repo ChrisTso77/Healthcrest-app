@@ -169,6 +169,11 @@
 .hc-urgent-support h3 { font-size: 17px; margin-bottom: 8px; }
 .hc-urgent-support p + p { margin-top: 10px; }
 .hc-urgent-support a { text-decoration: underline; text-underline-offset: 3px; }
+.hc-urgent-more { margin-top: 12px; }
+.hc-urgent-more summary { cursor: pointer; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.hc-urgent-more summary:focus-visible { outline: var(--hc-focus-width) solid var(--hc-focus-ring); outline-offset: var(--hc-focus-offset); }
+.hc-urgent-more ul { margin-top: 8px; padding-left: 20px; }
+.hc-urgent-more li + li { margin-top: 6px; }
 .hc-info-main { padding-top: 48px; padding-bottom: 64px; max-width: 940px; }
 .hc-info-main h1 { font-size: clamp(3rem, 7vw, 5rem); overflow-wrap: anywhere; }
 .hc-info-main > section { margin-top: 40px; }

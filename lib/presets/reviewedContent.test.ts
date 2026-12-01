@@ -70,4 +70,23 @@ describe('scenario content review', () => {
     const copy = JSON.stringify(FALLBACK_PRESETS.map(p => [p.title, p.headline, p.outcomes]));
     expect(copy).not.toMatch(/Oxytocin Shield|Glymphatic Flush|Bioluminescent|\-35%|\-40%|Zero Nocturnal|Rung [1-4]|Normalised Blood Pressure|Suppressed Pro-inflammatory/i);
   });
+  test('every optimal preset in FALLBACK_PRESETS and pillars-seed-data-v3.json has zero alcohol units and avoids 90%+ food-purity framing', () => {
+    const optimalFallbacks = FALLBACK_PRESETS.filter(p => p.status === 'optimal');
+    expect(optimalFallbacks.length).toBeGreaterThan(0);
+    for (const preset of optimalFallbacks) {
+      expect(preset.parameters.alcoholUnits).toBe(0);
+    }
+
+    const optimalSeed = seed.scenarioPresets.filter(item => item.healthStatus === 'optimal');
+    expect(optimalSeed.length).toBe(optimalFallbacks.length);
+    for (const item of optimalSeed) {
+      expect(item.parameters.alcoholUnits).toBe(0);
+    }
+
+    for (const preset of FALLBACK_PRESETS) {
+      expect(preset.parameters.wholeFoodRatio).toBeLessThan(90);
+      const seedPreset = seed.scenarioPresets.find(item => item.slug.current === preset.slug)!;
+      expect(seedPreset.parameters).toEqual(preset.parameters);
+    }
+  });
 });

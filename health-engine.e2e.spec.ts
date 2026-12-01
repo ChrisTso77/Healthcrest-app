@@ -121,7 +121,7 @@ test.describe('Healthcrest production regression', () => {
 
     for (const [name, value] of [
       ['Weekly aerobic activity', '220'],
-      ['Whole Food Ratio', '75'],
+      ['Food variety setting', '75'],
       ['Sleep Duration', '7.5'],
       ['Perceived Stress Level', '3'],
     ]) {
@@ -133,7 +133,7 @@ test.describe('Healthcrest production regression', () => {
       '220 minutes/week', '75%', '7.5 hours/night', '3 / 10',
     ]);
     await expect(illustration).toHaveAccessibleDescription(
-      /Selected topic: Sleep\. Scenario: manual settings\..*Aerobic activity: 220 minutes per week\..*Whole food ratio: 75 percent\..*Sleep duration: 7\.5 hours per night\..*Perceived stress: 3 out of 10/
+      /Selected topic: Sleep\. Scenario: manual settings\..*Aerobic activity: 220 minutes per week\..*Food variety setting: 75 percent\..*Sleep duration: 7\.5 hours per night\..*Perceived stress: 3 out of 10/
     );
 
     for (const mode of [/lite 3d/i, /high 3d/i, /2d diagram/i]) {
@@ -653,12 +653,12 @@ test.describe('Healthcrest production regression', () => {
   });
 
   test('exposes named sliders with guidance and supports keyboard parameter changes', async ({ page }) => {
-    for (const name of ['Weekly aerobic activity', 'Sleep Duration', 'Whole Food Ratio', 'Perceived Stress Level']) {
+    for (const name of ['Weekly aerobic activity', 'Sleep Duration', 'Food variety setting', 'Perceived Stress Level']) {
       await expect(page.getByRole('slider', { name, exact: true })).toBeVisible();
     }
 
     const sleep = page.getByRole('slider', { name: 'Sleep Duration', exact: true });
-    await expect(sleep).toHaveAccessibleDescription('Adults often need 7–9 hours; quality and routine also matter.');
+    await expect(sleep).toHaveAccessibleDescription('Adults often need 7–9 hours (ages 6–12: 9–12h; ages 13–18: 8–10h); quality and routine also matter.');
     await sleep.fill('7.5');
     await sleep.focus();
     await page.keyboard.press('ArrowRight');
@@ -865,7 +865,7 @@ test.describe('Healthcrest production regression', () => {
   test('alcohol units stay synchronized with canonical preset state', async ({ page }) => {
     const hud = page.locator('[data-alcohol-units]');
 
-    await expect(hud).toHaveAttribute('data-alcohol-units', '2');
+    await expect(hud).toHaveAttribute('data-alcohol-units', '0');
 
     await page.getByRole('button', {
       name: /Short sleep and higher stress example/i,
@@ -1364,7 +1364,7 @@ test.describe('Inline setting explanations', () => {
     for (const [label, meaning, source, slug] of [
       ['Weekly aerobic activity', 'MVPA means moderate-to-vigorous physical activity.', 'https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/', 'fitness'],
       ['Sleep Duration', 'Hours of sleep per night in the scenario.', 'https://www.nhs.uk/conditions/insomnia/', 'sleep'],
-      ['Whole Food Ratio', 'It is not a measured diet-quality score', 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/', 'nutrition'],
+      ['Food variety setting', 'It is not a diet-quality percentage, purity grade or measured score', 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/', 'nutrition'],
       ['Perceived Stress Level', 'It is not a clinical test', 'https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/stress/', 'stress'],
     ]) {
       const summary = page.getByLabel('Explain this setting: ' + label, { exact: true });
@@ -1389,10 +1389,10 @@ test.describe('Inline setting explanations', () => {
 
   test('view explanations distinguish unused 3D inputs, active scenes and 2D', async ({ page }) => {
     await page.goto('/engine?experience=original');
-    const explanation = page.getByRole('region', { name: 'Whole Food Ratio explained', exact: true });
-    await page.getByLabel('Explain this setting: Whole Food Ratio', { exact: true }).click();
+    const explanation = page.getByRole('region', { name: 'Food variety setting explained', exact: true });
+    await page.getByLabel('Explain this setting: Food variety setting', { exact: true }).click();
     await expect(explanation).toContainText('This setting does not change the Connected habits 3D scene.');
-    await expect(explanation).toContainText('It does not set a whole-food percentage target');
+    await expect(explanation).toContainText('It does not set a diet-quality percentage or purity grade');
     await page.getByRole('navigation', { name: 'Habit topics' }).getByRole('button', { name: 'Food', exact: true }).click();
     await expect(explanation).toContainText('The nutrition scene responds to food-pattern inputs');
     await expect(explanation).not.toContainText('This setting does not change');
@@ -1402,7 +1402,7 @@ test.describe('Inline setting explanations', () => {
     await page.getByRole('button', { name: /2d diagram/i }).click();
     await expect(explanation).toContainText('The 2D overview labels this setting');
     await expect(explanation).not.toContainText('The nutrition scene responds');
-    await page.getByRole('slider', { name: 'Whole Food Ratio', exact: true }).fill('65');
+    await page.getByRole('slider', { name: 'Food variety setting', exact: true }).fill('65');
     await expect(explanation).toContainText('Chosen scenario value: 65 percent');
   });
 
