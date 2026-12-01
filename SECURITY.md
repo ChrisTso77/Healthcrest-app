@@ -86,11 +86,14 @@ mandates above remain unchanged and binding. Technical implementation updates si
   dependency audit (`npm audit --omit=dev`) reports `0 vulnerabilities`; dev-only
   `minimatch` advisory (`GHSA-g3hv-75wg-m249`) is retained under `docs/agent/DECISIONS.md`.
 - **Planner data protection (ASVS 5.0.0 V14.3.3):** Model 2 planner confidentiality
-  was implemented in PR #154 (`c9ef8375`) — structured non-sensitive habit choices
-  only are saved to `localStorage` on explicit action, while free-text personal
-  reflection and daily notes remain in browser memory only and are explicitly warned
-  as unencrypted if exported. **Reassessment by a qualified independent human reviewer
-  remains mandatory before changing L01 gate disposition.**
+  was implemented in PR #154 (`c9ef8375`) — `components/HabitPlanner.tsx` makes **zero**
+  `localStorage.setItem` or `sessionStorage` writes; all new habit plans (drafts,
+  reflection notes, seven-day plans, check-ins, and reviews) remain in **page memory
+  only**. Browser `localStorage` is accessed strictly for explicit read-only legacy
+  v1–v3 recovery (`getItem`) and separate explicit removal (`removeItem`), alongside
+  explicit user-initiated JSON/text/print export with inline shared-device and
+  unencrypted-export disclosures. **Reassessment by a qualified independent human
+  reviewer remains mandatory before changing L01 gate disposition.**
 - **Content Security Policy:** Baseline containment (`base-uri 'self'; object-src 'none';
   frame-ancestors 'self'; form-action 'self'`) remains enforced; strict nonce CSP was
   deployed in **Report-Only** mode (PR #153 / PR #157). Hosted Vercel script-nonce
