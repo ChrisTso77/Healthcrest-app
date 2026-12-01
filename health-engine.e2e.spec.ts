@@ -133,7 +133,7 @@ test.describe('Healthcrest production regression', () => {
       '220 minutes/week', '75%', '7.5 hours/night', '3 / 10',
     ]);
     await expect(illustration).toHaveAccessibleDescription(
-      /Selected topic: Sleep\. Scenario: manual settings\..*Aerobic activity: 220 minutes per week\..*Whole food ratio: 75 percent\..*Sleep duration: 7\.5 hours per night\..*Perceived stress: 3 out of 10/
+      /Selected topic: Sleep\. Scenario: manual settings\..*Aerobic activity: 220 minutes per week\..*Food variety setting: 75 percent\..*Sleep duration: 7\.5 hours per night\..*Perceived stress: 3 out of 10/
     );
 
     for (const mode of [/lite 3d/i, /high 3d/i, /2d diagram/i]) {
@@ -1364,7 +1364,7 @@ test.describe('Inline setting explanations', () => {
     for (const [label, meaning, source, slug] of [
       ['Weekly aerobic activity', 'MVPA means moderate-to-vigorous physical activity.', 'https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/', 'fitness'],
       ['Sleep Duration', 'Hours of sleep per night in the scenario.', 'https://www.nhs.uk/conditions/insomnia/', 'sleep'],
-      ['Food variety setting', 'It is not a measured diet-quality score', 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/', 'nutrition'],
+      ['Food variety setting', 'It is not a diet-quality percentage, purity grade or measured score', 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/', 'nutrition'],
       ['Perceived Stress Level', 'It is not a clinical test', 'https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/stress/', 'stress'],
     ]) {
       const summary = page.getByLabel('Explain this setting: ' + label, { exact: true });
@@ -1392,7 +1392,7 @@ test.describe('Inline setting explanations', () => {
     const explanation = page.getByRole('region', { name: 'Food variety setting explained', exact: true });
     await page.getByLabel('Explain this setting: Food variety setting', { exact: true }).click();
     await expect(explanation).toContainText('This setting does not change the Connected habits 3D scene.');
-    await expect(explanation).toContainText('It does not set a whole-food percentage target');
+    await expect(explanation).toContainText('It does not set a diet-quality percentage or purity grade');
     await page.getByRole('navigation', { name: 'Habit topics' }).getByRole('button', { name: 'Food', exact: true }).click();
     await expect(explanation).toContainText('The nutrition scene responds to food-pattern inputs');
     await expect(explanation).not.toContainText('This setting does not change');
