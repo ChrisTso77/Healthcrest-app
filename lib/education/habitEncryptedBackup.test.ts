@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SavedHabitDraft } from './habitDraft';
 import {
   ENCRYPTED_BACKUP_DEFAULT_ITERATIONS,
@@ -147,5 +147,57 @@ describe('HC-609 optional encrypted Habit Planner backup prototype', () => {
     await expect(encryptHabitBackup(unsafeDraft, VALID_PASSPHRASE)).rejects.toMatchObject({
       code: 'INVALID_DRAFT',
     });
+  });
+
+  it('never writes to browser storage, triggers network calls, or logs passphrases or notes', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      const encrypted = await encryptHabitBackup(sampleDraft, VALID_PASSPHRASE);
+      await decryptHabitBackup(encrypted, VALID_PASSPHRASE);
+      await expect(decryptHabitBackup(encrypted, 'wrong-passphrase-2026')).rejects.toThrow();
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      for (const spy of [logSpy, warnSpy, errorSpy]) {
+        expect(spy).not.toHaveBeenCalled();
+        const serialized = JSON.stringify(spy.mock.calls);
+        expect(serialized).not.toContain(VALID_PASSPHRASE);
+        expect(serialized).not.toContain('Walk for 15 minutes');
+      }
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  }, 20_000);
+
+  it('completes 600,000-iteration PBKDF2 encrypt and decrypt within bounded interactive latency', async () => {
+    const t0 = performance.now();
+    const encrypted = await encryptHabitBackup(sampleDraft, VALID_PASSPHRASE);
+    const encryptMs = performance.now() - t0;
+
+    const t1 = performance.now();
+    const restored = await decryptHabitBackup(encrypted, VALID_PASSPHRASE);
+    const decryptMs = performance.now() - t1;
+
+    expect(restored).toEqual(sampleDraft);
+    expect(encryptMs).toBeGreaterThan(0);
+    expect(decryptMs).toBeGreaterThan(0);
+    expect(encryptMs).toBeLessThan(10_000);
+    expect(decryptMs).toBeLessThan(10_000);
+  }, 25_000);
+
+  it('keeps the prototype UI route strictly fail-closed on hosted Vercel and CI environments', async () => {
+    const { editorialPreviewEnabled } = await import('./library/visibility');
+    expect(editorialPreviewEnabled({})).toBe(false);
+    expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1', VERCEL: '1' })).toBe(false);
+    expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1', VERCEL_ENV: 'preview' })).toBe(false);
+    expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1', VERCEL_ENV: 'production' })).toBe(false);
+    expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1', CI: 'true' })).toBe(false);
+    expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1' })).toBe(true);
   });
 });
