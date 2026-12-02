@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { useReducedMotion } from "@/lib/accessibility/useReducedMotion";
 
@@ -11,15 +12,31 @@ type WebGLCanvasWrapperProps = {
   state: State;
   cameraState: CameraState;
   motionPaused?: boolean;
+  onContextLost?: () => void;
 };
 
 export default function WebGLCanvasWrapper({
   state,
   cameraState,
   motionPaused = false,
+  onContextLost,
 }: WebGLCanvasWrapperProps) {
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion || motionPaused;
+  const onContextLostRef = useRef(onContextLost);
+  const cleanupContextListenerRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    onContextLostRef.current = onContextLost;
+  }, [onContextLost]);
+
+  useEffect(
+    () => () => {
+      cleanupContextListenerRef.current?.();
+      cleanupContextListenerRef.current = null;
+    },
+    [],
+  );
 
   return (
     <div
@@ -38,6 +55,18 @@ export default function WebGLCanvasWrapper({
           far: 100,
         }}
         dpr={state.renderMode === 'lite-3d' ? 1 : [1, 2]}
+        onCreated={({ gl }) => {
+          cleanupContextListenerRef.current?.();
+          const canvas = gl.domElement;
+          const handleContextLost = (event: Event) => {
+            event.preventDefault();
+            onContextLostRef.current?.();
+          };
+          canvas.addEventListener("webglcontextlost", handleContextLost, false);
+          cleanupContextListenerRef.current = () => {
+            canvas.removeEventListener("webglcontextlost", handleContextLost, false);
+          };
+        }}
       >
         <HealthEngineScene
           state={state}

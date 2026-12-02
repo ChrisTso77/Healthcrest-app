@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { installPlaywrightWithRetry, parseBrowsers } from './ci-install-playwright.mjs';
+import {
+  DEFAULT_ATTEMPT_TIMEOUT_MS,
+  DEFAULT_BACKOFF_MS,
+  DEFAULT_MAX_ATTEMPTS,
+  installPlaywrightWithRetry,
+  parseBrowsers,
+} from './ci-install-playwright.mjs';
+
+test('default retry and backoff budget stays strictly inside the 8-minute CI step timeout', () => {
+  let totalBackoffMs = 0;
+  for (let attempt = 1; attempt < DEFAULT_MAX_ATTEMPTS; attempt += 1) {
+    totalBackoffMs += DEFAULT_BACKOFF_MS * attempt;
+  }
+  const worstCaseMs = DEFAULT_MAX_ATTEMPTS * DEFAULT_ATTEMPT_TIMEOUT_MS + totalBackoffMs;
+  assert.ok(
+    worstCaseMs <= 8 * 60 * 1000,
+    `Expected worst-case budget (${worstCaseMs}ms) <= 480000ms (8 minutes)`,
+  );
+});
 
 test('parseBrowsers accepts valid browser targets and rejects empty or unknown targets', () => {
   assert.deepEqual(parseBrowsers(['chromium']), ['chromium']);
