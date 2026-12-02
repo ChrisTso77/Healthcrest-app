@@ -7,12 +7,20 @@ import '../learn.css';
 import './library.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'Editorial learning preview | Healthcrest',
-  description: 'Unpublished four-habit learning material for independent review.',
-  alternates: { canonical: null },
-  robots: { index: false, follow: false, noarchive: true },
-};
+export function generateMetadata(): Metadata {
+  if (!editorialPreviewEnabled()) {
+    return {
+      title: 'Page not found | Healthcrest',
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
+    title: 'Editorial learning preview | Healthcrest',
+    description: 'Unpublished four-habit learning material for independent review.',
+    alternates: { canonical: null },
+    robots: { index: false, follow: false, noarchive: true },
+  };
+}
 
 export default function LibraryLayout({ children }: { children: React.ReactNode }) {
   if (!editorialPreviewEnabled()) notFound();

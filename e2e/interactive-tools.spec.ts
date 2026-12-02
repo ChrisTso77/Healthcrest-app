@@ -17,11 +17,18 @@ test('production context publishes only the four approved tools at /learn/tools 
   expect(toolsBody).not.toContain('UNPUBLISHED EDITORIAL PREVIEW');
   expect(toolsBody).not.toMatch(/Cross-Pillar Connection Map/i);
 
-  // Confirm draft Evidence Library remains strictly fail-closed 404 in production even when HEALTHCREST_EDITORIAL_PREVIEW=1
+  // Confirm draft Evidence Library and Explorer prototype remain strictly fail-closed 404 with generic metadata in production
   const libraryResponse = await request.get('http://127.0.0.1:3101/learn/library');
   expect(libraryResponse.status()).toBe(404);
   const libraryBody = await libraryResponse.text();
   expect(libraryBody).toMatch(/noindex/i);
+  expect(libraryBody).not.toContain('Editorial learning preview');
+
+  const protoResponse = await request.get('http://127.0.0.1:3101/prototype/explorer-v2');
+  expect(protoResponse.status()).toBe(404);
+  const protoBody = await protoResponse.text();
+  expect(protoBody).toMatch(/noindex/i);
+  expect(protoBody).not.toContain('design preview');
 });
 
 test('/learn/tools returns 200 with canonical metadata, appears in sitemap, and excludes Cross-Pillar Connection Map and /learn/library', async ({
@@ -40,6 +47,42 @@ test('/learn/tools returns 200 with canonical metadata, appears in sitemap, and 
 
   // Verify explicitly excluded Cross-Pillar Connection Map is absent
   await expect(page.getByText(/Cross-Pillar Connection Map/i)).toHaveCount(0);
+
+  // Enabled state exposes contextual navigation consistently
+  for (const path of ['/', '/learn', '/learn/movement-and-strength', '/next-step']) {
+    const html = await (await request.get('http://127.0.0.1:3101' + path)).text();
+    expect(html, `enabled state should link to /learn/tools on ${path}`).toContain('/learn/tools');
+  }
+});
+
+test('emergency withdrawal (HEALTHCREST_DISABLE_APPROVED_TOOLS=1) disables /learn/tools consistently across all routes, footer, planner, and sitemap while keeping /learn/library 404', async ({
+  request,
+}) => {
+  const toolsResponse = await request.get('http://127.0.0.1:3102/learn/tools');
+  expect(toolsResponse.status()).toBe(404);
+  const toolsHtml = await toolsResponse.text();
+  expect(toolsHtml).toMatch(/noindex/i);
+  expect(toolsHtml).not.toContain('Planner If–Then Obstacle Support');
+
+  const sitemapResponse = await request.get('http://127.0.0.1:3102/sitemap.xml');
+  expect(sitemapResponse.status()).toBe(200);
+  const sitemapText = await sitemapResponse.text();
+  expect(sitemapText).not.toContain('/learn/tools');
+  expect(sitemapText).not.toContain('/learn/library');
+
+  for (const path of ['/', '/learn', '/learn/movement-and-strength', '/learn/balanced-meals', '/next-step']) {
+    const res = await request.get('http://127.0.0.1:3102' + path);
+    expect(res.status(), `HTTP 200 on ${path} when tools disabled`).toBe(200);
+    const html = await res.text();
+    expect(html, `disabled state must not expose /learn/tools links on ${path}`).not.toContain('/learn/tools');
+  }
+
+  // Draft Evidence Library stays unpublished in disabled state too
+  const libraryResponse = await request.get('http://127.0.0.1:3102/learn/library');
+  expect(libraryResponse.status()).toBe(404);
+  const libraryBody = await libraryResponse.text();
+  expect(libraryBody).toMatch(/noindex/i);
+  expect(libraryBody).not.toContain('Editorial learning preview');
 });
 
 test('all four approved tools work strictly in page memory with zero storage writes or network transmission', async ({
