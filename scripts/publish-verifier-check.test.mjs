@@ -442,9 +442,20 @@ test('parseCliArgs parses flags cleanly and rejects unknown flags', () => {
     repository: null,
     expectedHeadSha: HEAD_SHA,
     implementationAuthor: 'impl-bot',
+    maxAgeSeconds: null,
+    rejectDuplicates: false,
     dryRun: true,
     help: false,
   });
+  const hardened = parseCliArgs([
+    '--attestation',
+    '/tmp/att.json',
+    '--max-age-seconds',
+    '1800',
+    '--reject-duplicates',
+  ]);
+  assert.equal(hardened.maxAgeSeconds, 1800);
+  assert.equal(hardened.rejectDuplicates, true);
   assert.throws(() => parseCliArgs(['--unknown-flag']), /Unknown CLI option/);
 });
 
@@ -613,4 +624,81 @@ test('handles GitHub API failure modes (403, 422, 500, network timeout, malforme
     /not valid JSON/,
   );
 });
+
+test('computeEvidenceDigest produces deterministic 64-char SHA-256 hex digest', async () => {
+  const { computeEvidenceDigest } = await import('./publish-verifier-check.mjs');
+  const d1 = computeEvidenceDigest({ checks: ['lint', 'unit'], sha: HEAD_SHA });
+  const d2 = computeEvidenceDigest({ checks: ['lint', 'unit'], sha: HEAD_SHA });
+  assert.equal(d1, d2);
+  assert.match(d1, /^[a-f0-9]{64}$/);
+});
+
+test('validateAttestation rejects stale attestations and future timestamps when maxAgeSeconds is set', () => {
+  const freshNow = () => Date.parse('2026-12-01T16:30:00Z');
+  const attestation = makeValidAttestation({ verifiedAt: '2026-12-01T16:15:00Z' });
+  assert.equal(
+    validateAttestation(attestation, { maxAgeSeconds: 3600, now: freshNow }).outcome,
+    'PASS',
+  );
+
+  const staleNow = () => Date.parse('2026-12-01T18:30:00Z');
+  assert.throws(
+    () => validateAttestation(attestation, { maxAgeSeconds: 3600, now: staleNow }),
+    /Stale attestation rejected/,
+  );
+
+  const futureAttestation = makeValidAttestation({ verifiedAt: '2026-12-01T17:00:00Z' });
+  assert.throws(
+    () => validateAttestation(futureAttestation, { maxAgeSeconds: 3600, now: freshNow }),
+    /Invalid future attestation timestamp/,
+  );
+});
+
+test('publishCheckRun rejects duplicate/replayed completed check runs when rejectDuplicates is enabled', async () => {
+  const attestation = makeValidAttestation();
+  const expectedExternalId = `pr-${attestation.prNumber}-${attestation.headSha.slice(0, 12)}`;
+  const requests = [];
+
+  const mockFetch = async (url, init) => {
+    requests.push({ url, method: init.method });
+    if (url.includes('/access_tokens')) {
+      return new Response(JSON.stringify({ token: 'ghs_ephemeral_test_token_12345678' }), { status: 201 });
+    }
+    if (init.method === 'GET' && url.includes('/check-runs?check_name=')) {
+      return new Response(
+        JSON.stringify({
+          check_runs: [
+            {
+              id: 999,
+              name: CHECK_RUN_NAME,
+              status: 'completed',
+              external_id: expectedExternalId,
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    throw new Error(`Unexpected POST after duplicate detection: ${url}`);
+  };
+
+  await assert.rejects(
+    () =>
+      publishCheckRun({
+        attestation,
+        expectedHeadSha: HEAD_SHA,
+        rejectDuplicates: true,
+        credentials: {
+          appId: '12345',
+          installationId: '67890',
+          privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+        },
+        fetchImpl: mockFetch,
+      }),
+    /Duplicate or replayed check run rejected/,
+  );
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].method, 'GET');
+});
+
 

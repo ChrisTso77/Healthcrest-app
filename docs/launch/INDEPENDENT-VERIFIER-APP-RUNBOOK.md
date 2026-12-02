@@ -389,3 +389,16 @@ Execute these 6 steps in order when back at your home workstation (estimated tim
 6. **Confirm & Apply 7th Mandatory Check on Ruleset `28425220` (Section 8):**
    - Substitute `<APP_INTEGRATION_ID>` (unquoted integer) in Section 8 JSON, run the `PUT` command, then verify with `gh api repos/ChrisTso77/Healthcrest-app/rulesets/28425220` that all 7 checks are active and `bypass_actors` remains `[]`.
 
+---
+
+## 10. Replay Protection, Stale-Attestation Rejection & Credential Recovery (Phase 7 Hardening)
+
+- **Stale-Attestation Window (`--max-age-seconds 3600`):** Pass `--max-age-seconds 3600` in live operations so attestations older than 1 hour (or future-dated beyond 300 seconds clock skew) fail closed before any token exchange or Check Run API call.
+- **Duplicate / Replay Check-Run Guard (`--reject-duplicates`):** Pass `--reject-duplicates` in live operations to query `GET /repos/{owner}/{repo}/commits/{headSha}/check-runs?check_name=Independent+Verifier+Gate` first and reject replaying an already-completed `external_id` (`pr-<N>-<sha12>`).
+- **Evidence Authenticity (`computeEvidenceDigest`):** Generate `evidenceDigest` deterministically with SHA-256 over the immutable verification evidence bundle before publishing, binding the Check Run summary to verifiable audit artifacts.
+- **Credential Compromise / Loss Recovery:**
+  1. Immediately revoke the compromised private key in GitHub App Settings → **Private keys** → **Delete** (invalidates all future JWT signing instantly; installation tokens expire automatically within 1 hour).
+  2. Generate a new RSA private key outside any Git repository (`chmod 600` / owner-only Windows ACLs) and audit recent Check Runs on `ChrisTso77/Healthcrest-app` for unauthorized attestations.
+  3. If an operational outage prevents publishing `Independent Verifier Gate` during an emergency hotfix, do **not** add permanent bypass actors — revert ruleset `28425220` only via explicit owner decision and re-enable once the App key is rotated and dry-run verified.
+
+

@@ -1,4 +1,4 @@
-import { createPrivateKey, sign, timingSafeEqual } from 'node:crypto';
+import { createHash, createPrivateKey, sign, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,6 +8,15 @@ export const DEFAULT_REPOSITORY = 'ChrisTso77/Healthcrest-app';
 export const DEFAULT_API_BASE_URL = 'https://api.github.com';
 export const MAX_JWT_LIFETIME_SECONDS = 540;
 export const DEFAULT_CLOCK_DRIFT_SECONDS = 60;
+export const DEFAULT_MAX_ATTESTATION_AGE_SECONDS = 3600;
+export const DEFAULT_MAX_FUTURE_SKEW_SECONDS = 300;
+
+export function computeEvidenceDigest(evidencePayload) {
+  const bytes = Buffer.isBuffer(evidencePayload)
+    ? evidencePayload
+    : Buffer.from(typeof evidencePayload === 'string' ? evidencePayload : JSON.stringify(evidencePayload), 'utf8');
+  return createHash('sha256').update(bytes).digest('hex');
+}
 
 export const PROTECTED_BODY_SCAN_BASELINE_HASHES = Object.freeze({
   'components/BodyScanExplorer.tsx': 'af6535cf8a307dc8eff32a277e80fd725bf4c5336d779941a0ccdae2476bb686',
@@ -293,6 +302,25 @@ export function validateAttestation(attestation, options = {}) {
 
   if (!isStrictIsoUtcTimestamp(verifiedAt)) {
     throw new Error('Attestation field "verifiedAt" must be a valid strict ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ).');
+  }
+
+  if (options.maxAgeSeconds !== undefined && options.maxAgeSeconds !== null && options.maxAgeSeconds > 0) {
+    if (!Number.isSafeInteger(options.maxAgeSeconds) || options.maxAgeSeconds < 60) {
+      throw new Error('Option "maxAgeSeconds" must be an integer >= 60 (or 0 to disable age enforcement).');
+    }
+    const nowMs = typeof options.now === 'function' ? options.now() : Date.now();
+    const verifiedMs = Date.parse(verifiedAt);
+    const maxFutureSkewSeconds = options.maxFutureSkewSeconds ?? DEFAULT_MAX_FUTURE_SKEW_SECONDS;
+    if (verifiedMs - nowMs > maxFutureSkewSeconds * 1000) {
+      throw new Error(
+        `Invalid future attestation timestamp: verifiedAt (${verifiedAt}) exceeds allowed clock skew (${maxFutureSkewSeconds}s).`,
+      );
+    }
+    if (nowMs - verifiedMs > options.maxAgeSeconds * 1000) {
+      throw new Error(
+        `Stale attestation rejected: verifiedAt (${verifiedAt}) is older than maxAgeSeconds (${options.maxAgeSeconds}s).`,
+      );
+    }
   }
 
   const failedChecks = normalizedChecks.filter((check) => check.exitCode !== 0);
@@ -603,6 +631,8 @@ export async function publishCheckRun({
   repository = DEFAULT_REPOSITORY,
   expectedHeadSha,
   implementationAuthor,
+  maxAgeSeconds,
+  rejectDuplicates = false,
   credentials,
   apiBaseUrl = DEFAULT_API_BASE_URL,
   fetchImpl = fetch,
@@ -610,7 +640,12 @@ export async function publishCheckRun({
   dryRun = false,
 }) {
   const { owner, repo, fullName } = validateRepository(repository);
-  const payload = buildCheckRunPayload(attestation, { expectedHeadSha, implementationAuthor });
+  const payload = buildCheckRunPayload(attestation, {
+    expectedHeadSha,
+    implementationAuthor,
+    maxAgeSeconds,
+    now,
+  });
   const endpointPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/check-runs`;
 
   if (dryRun) {
@@ -643,6 +678,49 @@ export async function publishCheckRun({
   });
 
   const baseUrl = apiBaseUrl.replace(/\/+$/, '');
+
+  if (rejectDuplicates) {
+    const existingEndpoint = `${baseUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(payload.head_sha)}/check-runs?check_name=${encodeURIComponent(CHECK_RUN_NAME)}`;
+    let existingResponse;
+    try {
+      existingResponse = await fetchImpl(existingEndpoint, {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${installationToken}`,
+          'User-Agent': 'healthcrest-independent-verifier',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      });
+    } catch {
+      throw new Error('GitHub duplicate check-run query failed due to a network or timeout error.');
+    }
+    if (!existingResponse.ok) {
+      throw new Error(`GitHub duplicate check-run query was rejected (HTTP ${existingResponse.status}).`);
+    }
+    let existingBody;
+    try {
+      existingBody = await existingResponse.json();
+    } catch {
+      throw new Error('GitHub duplicate check-run response was not valid JSON.');
+    }
+    const existingRuns = Array.isArray(existingBody?.check_runs) ? existingBody.check_runs : [];
+    const duplicate = existingRuns.find(
+      (run) =>
+        isPlainObject(run) &&
+        run.name === CHECK_RUN_NAME &&
+        run.external_id === payload.external_id &&
+        run.status === 'completed',
+    );
+    if (duplicate) {
+      throw new Error(
+        `Duplicate or replayed check run rejected: "${CHECK_RUN_NAME}" (${payload.external_id}) already exists for commit ${payload.head_sha}.`,
+      );
+    }
+  }
+
   const endpoint = `${baseUrl}${endpointPath}`;
 
   let response;
@@ -695,6 +773,8 @@ export function parseCliArgs(argv) {
     repository: null,
     expectedHeadSha: null,
     implementationAuthor: null,
+    maxAgeSeconds: null,
+    rejectDuplicates: false,
     dryRun: false,
     help: false,
   };
@@ -705,6 +785,14 @@ export function parseCliArgs(argv) {
       options.help = true;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
+    } else if (arg === '--reject-duplicates') {
+      options.rejectDuplicates = true;
+    } else if (arg === '--max-age-seconds') {
+      const raw = argv[++i] ?? null;
+      if (!raw || !/^\d+$/.test(raw)) {
+        throw new Error('Flag --max-age-seconds requires a non-negative integer value.');
+      }
+      options.maxAgeSeconds = Number(raw);
     } else if (arg === '--attestation') {
       options.attestationPath = argv[++i] ?? null;
       if (!options.attestationPath) throw new Error('Flag --attestation requires a file path.');
@@ -733,6 +821,8 @@ function usageText() {
     '  --attestation <path>        Path to the verification attestation JSON file (required)',
     '  --expected-head-sha <sha>   Guard: require attestation.headSha to match this exact 40-char SHA',
     '  --reject-author <actor>     Guard: reject if verifierIdentity matches implementation author',
+    `  --max-age-seconds <sec>     Guard: reject attestations older than <sec> seconds (0 disables; recommended ${DEFAULT_MAX_ATTESTATION_AGE_SECONDS})`,
+    '  --reject-duplicates         Guard: query commit check-runs and reject replaying an existing completed external_id',
     `  --repository <owner/repo>   Target repository (default: ${DEFAULT_REPOSITORY})`,
     '  --dry-run                   Validate attestation & print redacted Check Run payload without contacting GitHub',
     '  -h, --help                  Show this usage message',
@@ -776,6 +866,8 @@ async function main() {
       repository,
       expectedHeadSha: cli.expectedHeadSha,
       implementationAuthor: cli.implementationAuthor,
+      maxAgeSeconds: cli.maxAgeSeconds,
+      rejectDuplicates: cli.rejectDuplicates,
       credentials,
       dryRun: cli.dryRun,
     });
