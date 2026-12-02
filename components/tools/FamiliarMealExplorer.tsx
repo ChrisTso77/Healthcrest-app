@@ -10,12 +10,14 @@ import {
 export function FamiliarMealExplorer() {
   const [selectedMealId, setSelectedMealId] = useState<string>(FAMILIAR_MEALS[0].id);
   const [selectedAdditions, setSelectedAdditions] = useState<string[]>([]);
+  const [resetNotice, setResetNotice] = useState('');
 
   const result = exploreFamiliarMeal(selectedMealId, selectedAdditions);
 
   function handleSelectMeal(nextMealId: string) {
     setSelectedMealId(nextMealId);
     setSelectedAdditions([]);
+    setResetNotice('');
   }
 
   function handleToggleAddition(additionId: string) {
@@ -24,6 +26,13 @@ export function FamiliarMealExplorer() {
         ? prev.filter((item) => item !== additionId)
         : [...prev, additionId],
     );
+    setResetNotice('');
+  }
+
+  function handleReset() {
+    setSelectedMealId(FAMILIAR_MEALS[0].id);
+    setSelectedAdditions([]);
+    setResetNotice('Meal explorer reset to starting meal.');
   }
 
   return (
@@ -68,6 +77,15 @@ export function FamiliarMealExplorer() {
           ))}
         </div>
       </fieldset>
+
+      <div className="hc-tool-reset-row">
+        <button type="button" className="hc-secondary-button" onClick={handleReset}>
+          Reset tool
+        </button>
+        <p className="hc-tool-reset-status" role="status">
+          {resetNotice}
+        </p>
+      </div>
 
       <div className="hc-meal-detail" aria-live="polite">
         <div className="hc-meal-base">

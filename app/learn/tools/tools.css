@@ -83,7 +83,21 @@
   border: 1px solid var(--hc-border);
   border-radius: 18px;
   background: var(--hc-surface);
-  scroll-margin-top: 20px;
+  box-shadow: 0 10px 30px rgb(24 38 24 / 0.04);
+  scroll-margin-top: 88px;
+}
+
+.hc-tool-reset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.hc-tool-reset-status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--hc-muted);
 }
 
 .hc-tool-header {

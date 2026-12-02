@@ -23,10 +23,12 @@ const INITIAL_INPUT: MovementMixInput = {
 
 export function MovementMixTranslator() {
   const [input, setInput] = useState<MovementMixInput>(INITIAL_INPUT);
+  const [resetNotice, setResetNotice] = useState('');
   const summary = translateMovementMix(input);
 
   function updateField<K extends keyof MovementMixInput>(key: K, value: MovementMixInput[K]) {
     setInput((prev) => ({ ...prev, [key]: value }));
+    setResetNotice('');
   }
 
   function stepNumber(
@@ -39,6 +41,7 @@ export function MovementMixTranslator() {
       ...prev,
       [key]: Math.min(max, Math.max(min, prev[key] + delta)),
     }));
+    setResetNotice('');
   }
 
   function handleAgeBandChange(ageBand: AdultAgeBand) {
@@ -46,6 +49,12 @@ export function MovementMixTranslator() {
       ...prev,
       ageBand,
     }));
+    setResetNotice('');
+  }
+
+  function handleReset() {
+    setInput(INITIAL_INPUT);
+    setResetNotice('Movement mix reset to starting example.');
   }
 
   return (
@@ -85,12 +94,21 @@ export function MovementMixTranslator() {
             key={preset.id}
             type="button"
             className="hc-secondary-button"
-            onClick={() => setInput(preset.input)}
+            onClick={() => {
+              setInput(preset.input);
+              setResetNotice('');
+            }}
           >
             {preset.label}
           </button>
         ))}
+        <button type="button" className="hc-secondary-button" onClick={handleReset}>
+          Reset tool
+        </button>
       </div>
+      <p className="hc-tool-reset-status" role="status">
+        {resetNotice}
+      </p>
 
       <fieldset className="hc-tool-fieldset">
         <legend>Adult guidance reference band</legend>

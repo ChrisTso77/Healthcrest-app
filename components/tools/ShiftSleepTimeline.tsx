@@ -12,6 +12,7 @@ import {
 export function ShiftSleepTimeline() {
   const [presetId, setPresetId] = useState<SleepPresetId>('standard-night');
   const [sleepStartHour, setSleepStartHour] = useState<number>(SLEEP_PRESETS[0].defaultStartHour);
+  const [resetNotice, setResetNotice] = useState('');
 
   const timeline = buildSleepTimeline(presetId, sleepStartHour);
 
@@ -19,10 +20,18 @@ export function ShiftSleepTimeline() {
     const found = SLEEP_PRESETS.find((item) => item.id === nextId) ?? SLEEP_PRESETS[0];
     setPresetId(found.id);
     setSleepStartHour(found.defaultStartHour);
+    setResetNotice('');
   }
 
   function stepStartHour(delta: number) {
     setSleepStartHour((prev) => wrapHour(prev + delta));
+    setResetNotice('');
+  }
+
+  function handleReset() {
+    setPresetId(SLEEP_PRESETS[0].id);
+    setSleepStartHour(SLEEP_PRESETS[0].defaultStartHour);
+    setResetNotice('Sleep timeline reset to standard overnight example.');
   }
 
   return (
@@ -72,6 +81,15 @@ export function ShiftSleepTimeline() {
         <p className="hc-preset-context">{timeline.preset.contextNote}</p>
       </fieldset>
 
+      <div className="hc-tool-reset-row">
+        <button type="button" className="hc-secondary-button" onClick={handleReset}>
+          Reset tool
+        </button>
+        <p className="hc-tool-reset-status" role="status">
+          {resetNotice}
+        </p>
+      </div>
+
       <div className="hc-slider-control">
         <div className="hc-slider-label-row">
           <label htmlFor="sleep-start-hour-range">2. Adjust planned main sleep-window start</label>
@@ -98,7 +116,10 @@ export function ShiftSleepTimeline() {
             value={timeline.sleepStartHour}
             aria-label="Planned main sleep window start hour"
             aria-valuetext={`${formatHour24(timeline.sleepStartHour)}`}
-            onChange={(event) => setSleepStartHour(wrapHour(Number(event.target.value)))}
+            onChange={(event) => {
+              setSleepStartHour(wrapHour(Number(event.target.value)));
+              setResetNotice('');
+            }}
           />
           <button
             type="button"
