@@ -30,11 +30,14 @@ import {
 } from "@/state/PillarsStateMachine";
 import { PILLAR_GUIDES } from "@/lib/education/healthGuide";
 import type { ExplorerGuideLinks } from "@/lib/education/explorerGuideLinks";
-import { FALLBACK_PRESETS } from "@/lib/presets/fallback";
 import { settingDelta } from "@/lib/education/settingComparison";
 import { HABITS, STEPS, validSetting } from "./model";
 import { HabitIllustration } from "./HabitIllustration";
 const OptionalScene = dynamic(() => import("./OptionalScene"), { ssr: false });
+const ExplorerSettingsDrawer = dynamic(
+  () => import("./ExplorerSettingsDrawer"),
+  { ssr: false },
+);
 const OriginalBodyScanner = dynamic(
   () =>
     import("@/components/BodyScanExplorer").then(
@@ -687,106 +690,17 @@ export function ExplorerPrototype({
         </ModalDialog>
       )}
       {drawer && (
-        <ModalDialog
-          labelledBy="ev2-drawer-title"
+        <ExplorerSettingsDrawer
+          habit={habit}
+          beginning={beginning}
+          notice={notice}
           onClose={() => setDrawer(false)}
-          className="ev2-modal ev2-drawer"
-        >
-          <div className="ev2-dialog-content">
-            <button onClick={() => setDrawer(false)}>Close settings</button>
-            <h2 id="ev2-drawer-title">{h.name} settings</h2>
-            <p>
-              Illustrative example inputs. Closing this panel keeps your changes
-              in page memory.
-            </p>
-            {control(habit, "drawer-")}
-            <h3>Compare this habit only</h3>
-            <p>
-              Neutral comparisons drawn from existing scenario values; not
-              recommended targets. Other settings stay unchanged.
-            </p>
-            {h.examples.map((n, index) => (
-              <button
-                key={n}
-                onClick={() => {
-                  change(habit, n);
-                  setNotice(
-                    `Example ${index === 0 ? "A" : "B"} loaded for this habit only.`,
-                  );
-                }}
-              >
-                Example {index === 0 ? "A" : "B"} · {n} {h.unit}
-              </button>
-            ))}
-            <button
-              onClick={() => {
-                change(habit, beginning);
-                setNotice("This habit reset to its opening value.");
-              }}
-            >
-              Reset this habit
-            </button>
-            <details>
-              <summary>Advanced · other inputs and full scenarios</summary>
-              <p>
-                These are the original Explorer’s four bounded controls.
-                Changing another habit here does not switch the lesson.
-              </p>
-              {HABITS.map(
-                (_, index) => index !== habit && control(index, "advanced-"),
-              )}
-              <h3>Reviewed built-in scenarios</h3>
-              <p>
-                Loading a full scenario replaces ALL example inputs. Evidence
-                labels apply to general guidance, not predicted outcomes.
-                Experimental sleep examples remain research-only.
-              </p>
-              {FALLBACK_PRESETS.filter((p) => p.pillar === h.pillar).map(
-                (p) => (
-                  <div key={p.id}>
-                    <button
-                      onClick={() => {
-                        dispatch({
-                          type: "APPLY_CANONICAL_PRESET",
-                          payload: p,
-                        });
-                        dispatch({ type: "SET_SCENE", payload: h.scene });
-                        setNotice(
-                          `Loaded full scenario: ${p.title}. All example inputs replaced.`,
-                        );
-                      }}
-                    >
-                      {p.title} · {p.evidenceLevel}
-                    </button>
-                    <details>
-                      <summary>{p.title}: sources and limits</summary>
-                      <p>{p.education?.limitations}</p>
-                      <p>
-                        Source check: {p.education?.checkedOn ?? "Not recorded"}
-                      </p>
-                      {p.education?.sources.map((source) => (
-                        <section key={source.url}>
-                          <a href={source.url}>{source.title}</a>
-                          <p>Population: {source.population}</p>
-                          <p>Supports: {source.supports}</p>
-                          <p>Limits: {source.limitations}</p>
-                        </section>
-                      ))}
-                    </details>
-                  </div>
-                ),
-              )}
-              {habit === 1 && (
-                <p>
-                  No reviewed Food built-in scenario is available; use the
-                  neutral comparisons above.
-                </p>
-              )}
-              <button onClick={reset}>Reset all example values</button>
-            </details>
-            <p role="status">{notice}</p>
-          </div>
-        </ModalDialog>
+          onChange={change}
+          onResetAll={reset}
+          onNotice={setNotice}
+          dispatch={dispatch}
+          renderControl={control}
+        />
       )}
     </div>
   );
