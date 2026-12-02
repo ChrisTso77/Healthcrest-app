@@ -1,10 +1,27 @@
 # Current engineering state
 
-Updated 1 December 2026. Reconciled against verified protected `main` and live canonical `https://www.healthcrest.uk` at `35cb1eda41d400298812eea4998c4e280dcc4277`. Historical sections below remain intact as their original revision records.
+Updated 2 December 2026. Reconciled against verified protected `main` and live canonical `https://www.healthcrest.uk` at `7775159c9e45eb736c9203e487158ba6c25d3b1c`. Historical sections below remain intact as their original revision records.
 
-## Verified production baseline — 1 December 2026
+## Verified production baseline — 2 December 2026
 
-- Protected `main` and live `https://www.healthcrest.uk` serve `35cb1eda41d400298812eea4998c4e280dcc4277`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
+- Protected `main` and live `https://www.healthcrest.uk` serve `7775159c9e45eb736c9203e487158ba6c25d3b1c`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
+- Sequentially integrated and live-smoke-verified PRs since 1 December baseline `35cb1eda`:
+  - **PR #159 / #160 (`0fb1de9f`)**: Phase 5 owner-approved publication of the four interactive educational tools at `/learn/tools` + `SG-01`–`SG-06` all-ages safeguarding controls (`alcoholUnits: 0` optimal presets, age-scope notices, UK 4-nation/Childline/Shout/BSL `<UrgentSupport />`, external adult-only Body Scanner wrapper notice, `Clear page now`).
+  - **PR #161 (`09a521b`)**: `HC-403` Explorer mobile TBT optimization (lazy settings drawer, dynamic legacy import, desktop-scoped backdrop blur).
+  - **PR #163 (`d83ea655`)**: UI and accessibility polish (unfocused skip-link clipping, Planner duplicate print `<h1>`, hero video letterboxing, Return-to-plan CTA parity).
+  - **PR #168 (`801c54dc`)**: `HC-606` dependency security and CI reliability (`npm audit --omit=dev` and `npm audit` both **0 vulnerabilities**; bounded `scripts/ci-install-playwright.mjs` helper; `smoke 46868573553` PASS; post-merge CI `46868449629` PASS).
+  - **PR #166 (`17bae6a5`)**: `HC-601` unified publication and emergency withdrawal controls (`HEALTHCREST_DISABLE_APPROVED_TOOLS=1` across `/learn/tools`, `/sitemap.xml`, and all nav/footer surfaces; retained cancelled smoke `46872027015` due to Ubuntu mirror Chromium install timeout; retry `smoke 46873222841` PASS; post-merge CI `46870395972` PASS).
+  - **PR #167 (`7775159c`)**: `HC-602 / HC-608` accessible per-tool `Reset tool` controls with live-region status and anchor spacing on `/learn/tools` (`smoke 46873547548` PASS; initial Firefox/WebKit job `143424289972` failed on orphaned `apt-get` lock during Ubuntu mirror retry and passed on rerun `143430195851`).
+- **Held-open PRs awaiting owner decision/approval (NOT merged, NOT deployed):**
+  - **PR #162** (`security/independent-verifier-app`): Commit-bound `Independent Verifier Gate` GitHub App publisher with stale-attestation & duplicate-replay guards (awaiting owner GitHub App provisioning + live dry runs).
+  - **PR #169 (DRAFT)** (`proto/hc-609-encrypted-backup`): Isolated local-only `HC-609 / HC-702` optional encrypted Habit Planner backup prototype (`404 + noindex` in production/Vercel/CI; live Model 2 `HabitPlanner.tsx` untouched).
+  - **PR #170** (`feat/hc-703-resilience-recovery`): `HC-703` App Router error boundaries, WebGL context-loss fallback, 8s Sanity timeout, `HC-706` CI 140s attempt cap + process-group orphan-lock cleanup, and Section 4 scanner image-decode sync.
+- **Frozen Body Scanner & Privacy Invariants:** `components/BodyScanExplorer.tsx`, `body-scan-female.webp`, and `body-scan-male.webp` remain 3/3 SHA-256 identical. Optional telemetry remains OFF. Strict nonce CSP remains Report-Only while upstream `vercel/next.js#102630` stays OPEN. Dedicated under-18 experiences remain CLOSED.
+- **Pending launch & owner blockers remain OPEN:** all 14 live clinical renewals (`G1–G4`, `S1–S8`, `C1`, `B1`) + 22 unpublished clinical corrections/drafts (`E1–E7`, `N1–N7`, `NS1–NS3`, `M1–M5`, `clinicalReviewer: null`); `L01` qualified independent human security review; Dependabot Alert `#18` inspection; GitHub App provisioning & 7th check activation; hosted Vercel Preview `HC-701` withdrawal drill; `D01–D03` privacy/legal/DPIA/AADC/Safeguarding Policy adoption; **URGENT 2 December 2026 Windows Sanity backup 30-day retention boundary** (do NOT delete existing archives) + off-device copy + isolated restore rehearsal (`L08`); `D09`/`L04` physical-device/AT manual matrix (`M-01`–`M-08`).
+
+## Historical production baseline — 1 December 2026
+
+- Protected `main` and live `https://www.healthcrest.uk` served `35cb1eda41d400298812eea4998c4e280dcc4277`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
 - Sequentially integrated and live-smoke-verified PRs since `6598a05e`:
   - **PR #150 (`4ae0afc1`)**: Next.js `16.4.6`, lazy validated Sanity client, `/api/presets` caching/slug validation/non-reflective errors (`smoke 46508197835` PASS). Superseded PR #148 closed.
   - **PR #149 (`b3115b4c`)**: SHA-pinned CI actions, `Permissions-Policy`, `Strict-Transport-Security`, `--audit-level=moderate`, `cross-spawn@7.1.2` critical fix (`smoke 46591714932` PASS).

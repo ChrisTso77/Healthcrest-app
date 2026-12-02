@@ -1,6 +1,6 @@
 # Controlled-launch checklist
 
-Unchecked means pending, including checks unavailable in the current environment. This register is not a statement of legal, clinical, security or WCAG compliance. Record evidence/approver/date, not just a tick. Baseline evidence is in AUDIT.md and [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md); implementation results go in PROGRESS.md. The owner has approved parallel launch-readiness work and combined release review. Optional visual refinements do not take priority over these gates.
+Unchecked means pending, including checks unavailable in the current environment. This register is not a statement of legal, clinical, security or WCAG compliance. Record evidence/approver/date, not just a tick. Baseline evidence is in AUDIT.md and [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md); implementation results go in PROGRESS.md. Security gates `L01–L09` and external obligations are governed alongside [SECURITY.md](../../SECURITY.md), [CONTROL-ASSURANCE-REGISTER.md](CONTROL-ASSURANCE-REGISTER.md), [MANUAL-DEVICE-TESTING-MATRIX.md](MANUAL-DEVICE-TESTING-MATRIX.md), and [EMERGENCY-CONTENT-WITHDRAWAL-RUNBOOK.md](EMERGENCY-CONTENT-WITHDRAWAL-RUNBOOK.md) — cross-referencing these records never checks off, redefines, or waives any pending gate. The owner has approved parallel launch-readiness work and combined release review. Optional visual refinements do not take priority over these gates.
 
 ## Gate A — Functional foundation
 - [x] Immutable source inventory and exact-main CI baseline recorded (34ca713b; run 40840624311).
