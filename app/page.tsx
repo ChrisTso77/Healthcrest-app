@@ -26,6 +26,12 @@ const pillars = [
 export default function HealthcrestHomePage() {
   return (
     <div className="hc-landing" id="top">
+      <link
+        rel="preload"
+        as="image"
+        href="/media/healthcrest-hummingbird-still.jpg"
+        fetchPriority="high"
+      />
       <a className="hc-skip-link" href="#main-content">Skip to content</a>
       <SiteHeader />
 

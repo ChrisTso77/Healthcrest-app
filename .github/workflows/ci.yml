@@ -185,6 +185,12 @@ jobs:
         run: node scripts/mobile-performance.mjs
         timeout-minutes: 5
 
+      - name: Diagnostic mobile baseline for /learn/tools (non-gating, HC-905)
+        # Informational baseline on hosted runner; does not add a mandatory gate or alter the 8 budgets above.
+        continue-on-error: true
+        run: node scripts/tools-performance-diagnostic.mjs
+        timeout-minutes: 4
+
       - name: Upload mobile and desktop performance reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
