@@ -15,7 +15,7 @@ jobs:
   smoke:
     name: Check live Healthcrest release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       HEALTHCREST_RELEASE_ORIGIN: https://www.healthcrest.uk
       HEALTHCREST_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
@@ -30,8 +30,18 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Install Chromium
-        run: node scripts/ci-install-playwright.mjs chromium
+      - name: Cache Playwright Chromium binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
+      - name: Install Playwright OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps chromium
+        timeout-minutes: 15
+      - name: Install Chromium binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
         timeout-minutes: 8
       - name: Verify live public pages and recovery
         run: npm run test:release

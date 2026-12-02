@@ -133,8 +133,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright Browsers & Dependencies
-        run: node scripts/ci-install-playwright.mjs chromium
+      - name: Cache Playwright Chromium binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
+
+      - name: Install Playwright OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps chromium
+        timeout-minutes: 15
+
+      - name: Install Playwright Chromium binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
         timeout-minutes: 8
 
       - name: Build Next.js Application
@@ -196,7 +208,7 @@ jobs:
     name: Measurement disabled on previews
     needs: [lint-and-typecheck, validate-cms-seed]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     permissions:
       contents: read
     env:
@@ -214,8 +226,18 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Install Playwright
-        run: node scripts/ci-install-playwright.mjs chromium
+      - name: Cache Playwright Chromium binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
+      - name: Install Playwright OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps chromium
+        timeout-minutes: 15
+      - name: Install Playwright Chromium binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
         timeout-minutes: 8
       - name: Build preview profile
         run: npm run build
@@ -235,8 +257,12 @@ jobs:
   browser-compatibility:
     name: Firefox and WebKit compatibility
     needs: [lint-and-typecheck, validate-cms-seed]
-    # Keep WebKit system dependencies stable after ubuntu-latest moved to 26.04.
+    # Keep WebKit system dependencies stable using the official digest-pinned Playwright Noble image
+    # (pre-bundled Firefox, WebKit and OS libs; eliminates 138 MB Ubuntu apt-mirror timeouts).
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      options: --ipc=host
     timeout-minutes: 15
     permissions:
       contents: read
@@ -254,9 +280,6 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Install Firefox and WebKit
-        run: node scripts/ci-install-playwright.mjs firefox webkit
-        timeout-minutes: 8
       - name: Build production profile
         run: npm run build
         env:
@@ -264,9 +287,14 @@ jobs:
           NEXT_PUBLIC_SANITY_DATASET: ${{ secrets.NEXT_PUBLIC_SANITY_DATASET }}
       - name: Check core flows in Firefox and WebKit
         run: npm run test:compatibility
+        env:
+          # Official Playwright GitHub Actions container workaround: Firefox refuses to launch
+          # when $HOME (/github/home) is not owned by the container's root user.
+          HOME: /root
       - name: Check gated learning in Firefox and WebKit
         run: npm run test:education
         env:
+          HOME: /root
           HEALTHCREST_EDUCATION_COMPATIBILITY: '1'
       - name: Upload compatibility report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
