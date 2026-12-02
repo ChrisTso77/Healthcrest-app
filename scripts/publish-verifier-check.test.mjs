@@ -490,3 +490,127 @@ test('CLI --dry-run executes end-to-end with synthetic fixture without requiring
     await rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('rejects incorrect or unauthorized target repositories before any token exchange or API call', async () => {
+  let fetchCalled = false;
+  await assert.rejects(
+    publishCheckRun({
+      attestation: makeValidAttestation(),
+      repository: 'attacker/other-repo',
+      expectedHeadSha: HEAD_SHA,
+      credentials: {
+        appId: '777111',
+        installationId: '888222',
+        privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+      },
+      fetchImpl: async () => {
+        fetchCalled = true;
+        throw new Error('fetch should not be called');
+      },
+    }),
+    /Incorrect repository "attacker\/other-repo"/,
+  );
+  assert.equal(fetchCalled, false);
+
+  await assert.rejects(
+    publishCheckRun({
+      attestation: makeValidAttestation(),
+      repository: 'ChrisTso77/wrong-repo',
+      dryRun: true,
+    }),
+    /Incorrect repository "ChrisTso77\/wrong-repo"/,
+  );
+});
+
+test('rejects attestations with headSha === baseSha and invalid verdict strings', () => {
+  assert.throws(
+    () => validateAttestation(makeValidAttestation({ headSha: HEAD_SHA, baseSha: HEAD_SHA })),
+    /headSha" must differ from "baseSha/,
+  );
+
+  for (const invalidVerdict of ['NEUTRAL', 'SKIPPED', 'pass', 'fail', 'APPROVED', '']) {
+    assert.throws(
+      () => validateAttestation(makeValidAttestation({ outcome: invalidVerdict })),
+      /outcome/,
+    );
+  }
+});
+
+test('handles GitHub API failure modes (403, 422, 500, network timeout, malformed JSON, missing token) fail-closed without leaking secrets', async () => {
+  const baseCreds = {
+    appId: '777111',
+    installationId: '888222',
+    privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM,
+  };
+  const syntheticToken = 'ghs_NeverLeakThisTokenInErrorOutput987654321';
+
+  // 1. Check Run endpoint HTTP 403 / 422 / 500
+  for (const status of [403, 422, 500]) {
+    await assert.rejects(
+      publishCheckRun({
+        attestation: makeValidAttestation(),
+        expectedHeadSha: HEAD_SHA,
+        credentials: baseCreds,
+        fetchImpl: async (url) => {
+          if (url.endsWith('/access_tokens')) {
+            return { ok: true, status: 201, json: async () => ({ token: syntheticToken }) };
+          }
+          return { ok: false, status };
+        },
+      }),
+      (err) => {
+        assert.match(err.message, new RegExp(`HTTP ${status}`));
+        assert.equal(err.message.includes(syntheticToken), false);
+        assert.equal(err.message.includes('PRIVATE KEY'), false);
+        return true;
+      },
+    );
+  }
+
+  // 2. Network error on token exchange
+  await assert.rejects(
+    exchangeInstallationToken({
+      ...baseCreds,
+      fetchImpl: async () => {
+        throw new Error(`ECONNRESET ${EPHEMERAL_PRIVATE_KEY_PEM}`);
+      },
+    }),
+    (err) => {
+      assert.match(err.message, /network or timeout error/);
+      assert.equal(err.message.includes('PRIVATE KEY'), false);
+      return true;
+    },
+  );
+
+  // 3. Missing token in installation access_tokens response
+  await assert.rejects(
+    exchangeInstallationToken({
+      ...baseCreds,
+      fetchImpl: async () => ({ ok: true, status: 201, json: async () => ({ expires_at: '2026-12-01T17:15:00Z' }) }),
+    }),
+    /did not contain a valid token/,
+  );
+
+  // 4. Malformed JSON from Check Run endpoint
+  await assert.rejects(
+    publishCheckRun({
+      attestation: makeValidAttestation(),
+      expectedHeadSha: HEAD_SHA,
+      credentials: baseCreds,
+      fetchImpl: async (url) => {
+        if (url.endsWith('/access_tokens')) {
+          return { ok: true, status: 201, json: async () => ({ token: syntheticToken }) };
+        }
+        return {
+          ok: true,
+          status: 201,
+          json: async () => {
+            throw new SyntaxError('Unexpected token <');
+          },
+        };
+      },
+    }),
+    /not valid JSON/,
+  );
+});
+

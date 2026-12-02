@@ -364,3 +364,28 @@ gh api \
   repos/ChrisTso77/Healthcrest-app/rulesets/28425220 \
   --input /tmp/ruleset-28425220-proposed.json
 ```
+
+---
+
+## 9. Short Exact Owner Completion Checklist (For Return Home)
+
+Execute these 6 steps in order when back at your home workstation (estimated time: 10–15 minutes):
+
+1. **Create GitHub App (`healthcrest-independent-verifier`):**
+   - GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
+   - Webhook: **Active = OFF**.
+   - Permissions: **Checks = Read & write**, **Metadata = Read-only** (leave every other permission at *No access*).
+   - Where can this GitHub App be installed?: **Only on this account**.
+   - Record the numeric **App ID** (`VERIFIER_GITHUB_APP_ID` / `<APP_INTEGRATION_ID>`).
+2. **Generate & Store Private Key Outside Git:**
+   - Generate a private key (`.pem`), move it outside any Git repository (e.g., `~/.config/healthcrest-verifier/app-private-key.pem` with `chmod 600`), and never commit or paste it into chat/CI logs.
+3. **Install Only on `ChrisTso77/Healthcrest-app`:**
+   - Install App → **Only select repositories** → `ChrisTso77/Healthcrest-app`.
+   - Record the numeric **Installation ID** (`VERIFIER_GITHUB_INSTALLATION_ID`) from the URL `/settings/installations/<ID>`.
+4. **Approve & Merge PR #162** (after confirming 6/6 CI PASS and `@verifier` PASS on the rebased head commit).
+5. **Run the Two Mandatory Live PR Dry Runs (Section 6):**
+   - Dry Run 1: Publish `PASS` on a non-production test PR head commit → verify `Independent Verifier Gate` Check Run appears with matching `app.id`, push a new commit → verify previous check becomes stale.
+   - Dry Run 2: Publish `FAIL` on a synthetic negative test PR → verify `conclusion: failure` renders cleanly and blocks merge once enabled.
+6. **Confirm & Apply 7th Mandatory Check on Ruleset `28425220` (Section 8):**
+   - Substitute `<APP_INTEGRATION_ID>` (unquoted integer) in Section 8 JSON, run the `PUT` command, then verify with `gh api repos/ChrisTso77/Healthcrest-app/rulesets/28425220` that all 7 checks are active and `bypass_actors` remains `[]`.
+

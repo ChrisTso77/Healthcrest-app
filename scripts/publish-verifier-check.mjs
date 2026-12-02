@@ -73,7 +73,9 @@ function isStrictIsoUtcTimestamp(value) {
   return canonical === normalizedInput;
 }
 
-export function validateRepository(repository) {
+export const ALLOWED_REPOSITORIES = Object.freeze(new Set([DEFAULT_REPOSITORY]));
+
+export function validateRepository(repository, { allowedRepositories = ALLOWED_REPOSITORIES } = {}) {
   if (typeof repository !== 'string' || !REPO_RE.test(repository)) {
     throw new Error('Repository must be a valid "owner/repo" identifier.');
   }
@@ -81,7 +83,13 @@ export function validateRepository(repository) {
   if (['.', '..'].includes(owner) || ['.', '..'].includes(repo)) {
     throw new Error('Repository owner and name cannot be relative path segments.');
   }
-  return { owner, repo, fullName: `${owner}/${repo}` };
+  const fullName = `${owner}/${repo}`;
+  if (allowedRepositories && !allowedRepositories.has(fullName)) {
+    throw new Error(
+      `Incorrect repository "${fullName}": verifier check runs may only target authorized repository (${[...allowedRepositories].join(', ')}).`,
+    );
+  }
+  return { owner, repo, fullName };
 }
 
 export function validateProtectedIntegrity(protectedIntegrity, baselineHashes = PROTECTED_BODY_SCAN_BASELINE_HASHES) {
@@ -156,6 +164,10 @@ export function validateAttestation(attestation, options = {}) {
 
   if (typeof baseSha !== 'string' || !SHA40_RE.test(baseSha)) {
     throw new Error('Attestation field "baseSha" must be a 40-character lowercase hex SHA.');
+  }
+
+  if (headSha === baseSha) {
+    throw new Error('Attestation field "headSha" must differ from "baseSha" (cannot attest an empty PR diff).');
   }
 
   if (options.expectedHeadSha !== undefined && options.expectedHeadSha !== null) {
