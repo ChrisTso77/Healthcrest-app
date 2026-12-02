@@ -7,7 +7,7 @@ export function HabitPlanPrint({ label, draft }: { label: string; draft: HabitDr
   const days = week?.days ?? Array.from({ length: 7 }, () => ({ choice: '' as const, note: '' }));
   return (
     <section className="hc-plan-print" aria-label="Printable habit plan">
-      <h1>Healthcrest — My habit plan</h1>
+      <p className="hc-print-title">Healthcrest — My habit plan</p>
       <p><strong>Pillar: {label}</strong></p>
       <p>Current page copy for this pillar only. Plans stay in page memory only and are not saved in browser storage.</p>
       <section className="hc-print-block">
