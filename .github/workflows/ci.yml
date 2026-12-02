@@ -257,9 +257,13 @@ jobs:
   browser-compatibility:
     name: Firefox and WebKit compatibility
     needs: [lint-and-typecheck, validate-cms-seed]
-    # Keep WebKit system dependencies stable after ubuntu-latest moved to 26.04.
+    # Keep WebKit system dependencies stable using the official digest-pinned Playwright Noble image
+    # (pre-bundled Firefox, WebKit and OS libs; eliminates 138 MB Ubuntu apt-mirror timeouts).
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      options: --ipc=host
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
@@ -276,19 +280,6 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Cache Playwright Firefox and WebKit binaries
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-browsers-ubuntu-24.04-${{ hashFiles('package-lock.json') }}-firefox-webkit
-      - name: Install Firefox and WebKit OS dependencies
-        run: node scripts/ci-install-playwright.mjs --mode=deps firefox webkit
-        timeout-minutes: 15
-      - name: Install Firefox and WebKit binaries
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: node scripts/ci-install-playwright.mjs --mode=browsers firefox webkit
-        timeout-minutes: 8
       - name: Build production profile
         run: npm run build
         env:
