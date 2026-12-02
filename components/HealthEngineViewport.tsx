@@ -133,6 +133,7 @@ export function HealthEngineViewport({
           state={state}
           cameraState={cameraState}
           motionPaused={motionPaused}
+          onContextLost={onWebGLError}
         />
         <SceneVisualKey state={state} motionPaused={motionPaused} onToggleMotion={onToggleMotion} onExplain={onExplain} />
       </div>

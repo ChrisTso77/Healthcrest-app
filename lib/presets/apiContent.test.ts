@@ -299,4 +299,20 @@ describe('reviewed content API paths', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     }
   );
+
+  test('bounds hung Sanity CMS fetches with an 8-second timeout and generic 500 fallback signal', async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      fetchMock.mockReturnValue(new Promise(() => {}));
+      const pending = GET(new NextRequest('https://example.test/api/presets'));
+      await vi.advanceTimersByTimeAsync(8_000);
+      const response = await pending;
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({ error: 'Internal Server Error fetching scenario presets' });
+      expect(log).toHaveBeenCalledExactlyOnceWith('Failed to fetch scenario presets from Sanity');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

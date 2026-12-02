@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { Component, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
 import type { State } from "@/state/PillarsStateTypes";
 import { explainVisualState } from "@/lib/visuals/explainVisualState";
 const Canvas = dynamic(() => import("@/app/WebGLCanvasWrapper"), {
@@ -32,29 +32,37 @@ export default function OptionalScene({
   state: State;
   paused: boolean;
 }) {
+  const [contextLost, setContextLost] = useState(false);
   const explanation = explainVisualState(state);
   return (
     <>
-      <SceneBoundary>
-        <div
-          className="ev2-canvas"
-          role="region"
-          aria-label="Optional abstract 3D illustration"
-        >
-          <Canvas
-            state={{ ...state, renderMode: "lite-3d" }}
-            motionPaused={paused}
-            cameraState={{
-              orbitAzimuth: 45,
-              orbitElevation: 20,
-              zoomDistance: 1,
-              activeShotId: "shot-1-orbit",
-              isGesturing: false,
-              requestRevision: 0,
-            }}
-          />
-        </div>
-      </SceneBoundary>
+      {contextLost ? (
+        <p role="status">
+          3D is unavailable. The labelled 2D comparison below remains available.
+        </p>
+      ) : (
+        <SceneBoundary>
+          <div
+            className="ev2-canvas"
+            role="region"
+            aria-label="Optional abstract 3D illustration"
+          >
+            <Canvas
+              state={{ ...state, renderMode: "lite-3d" }}
+              motionPaused={paused}
+              onContextLost={() => setContextLost(true)}
+              cameraState={{
+                orbitAzimuth: 45,
+                orbitElevation: 20,
+                zoomDistance: 1,
+                activeShotId: "shot-1-orbit",
+                isGesturing: false,
+                requestRevision: 0,
+              }}
+            />
+          </div>
+        </SceneBoundary>
+      )}
       <p>
         {explanation.shortInput}. {explanation.colourName}; {explanation.glow};{" "}
         {explanation.texture}.

@@ -431,11 +431,19 @@ test("restored scanner matches the original scanner content", async ({
           original
             .locator("img")
             .evaluate(
-              (node: HTMLImageElement) =>
-                node.complete && node.naturalWidth > 0,
+              (node: HTMLImageElement, expectedModel: string) =>
+                (node.currentSrc || node.src).includes(
+                  `body-scan-${expectedModel}`,
+                ) &&
+                node.complete &&
+                node.naturalWidth > 0,
+              model,
             ),
         )
         .toBe(true);
+      await original.locator("img").evaluate(async (node: HTMLImageElement) => {
+        if (typeof node.decode === "function") await node.decode();
+      });
       await page.mouse.move(0, 0);
       const before = await original.locator(":scope > div").screenshot({
         animations: "disabled",
@@ -452,11 +460,19 @@ test("restored scanner matches the original scanner content", async ({
           restored
             .locator("img")
             .evaluate(
-              (node: HTMLImageElement) =>
-                node.complete && node.naturalWidth > 0,
+              (node: HTMLImageElement, expectedModel: string) =>
+                (node.currentSrc || node.src).includes(
+                  `body-scan-${expectedModel}`,
+                ) &&
+                node.complete &&
+                node.naturalWidth > 0,
+              model,
             ),
         )
         .toBe(true);
+      await restored.locator("img").evaluate(async (node: HTMLImageElement) => {
+        if (typeof node.decode === "function") await node.decode();
+      });
       await page.mouse.move(0, 0);
       const after = await restored.locator(":scope > div").screenshot({
         animations: "disabled",

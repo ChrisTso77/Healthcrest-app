@@ -179,11 +179,30 @@ function reviewedVisualProps(raw: unknown): Record<string, string | number> | un
   return result;
 }
 
+const SANITY_FETCH_TIMEOUT_MS = 8_000;
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Sanity fetch timed out')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function fetchNormalizedPresets(client: SanityClient) {
-  const rawPresets = await client.fetch<unknown[]>(
-    ALL_PRESETS_QUERY,
-    {},
-    PRESETS_FETCH_OPTIONS
+  const rawPresets = await withTimeout(
+    client.fetch<unknown[]>(
+      ALL_PRESETS_QUERY,
+      {},
+      PRESETS_FETCH_OPTIONS
+    ),
+    SANITY_FETCH_TIMEOUT_MS
   );
   return normalizeSanityPresets(rawPresets);
 }
@@ -219,10 +238,13 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const rawScenes = await sanityClient.fetch<StoryboardScene[]>(
-        STORYBOARD_SCENES_QUERY,
-        {},
-        STORYBOARD_FETCH_OPTIONS
+      const rawScenes = await withTimeout(
+        sanityClient.fetch<StoryboardScene[]>(
+          STORYBOARD_SCENES_QUERY,
+          {},
+          STORYBOARD_FETCH_OPTIONS
+        ),
+        SANITY_FETCH_TIMEOUT_MS
       );
       const scenes = Array.isArray(rawScenes) ? rawScenes : [];
       const targetScene = scenes.find(

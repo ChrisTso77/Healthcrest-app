@@ -4,13 +4,14 @@
  * Guards CI against transient Ubuntu apt mirror / Playwright CDN hangs without
  * ever retrying application build or test failures.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ALLOWED_BROWSERS = new Set(['chromium', 'firefox', 'webkit']);
 export const DEFAULT_MAX_ATTEMPTS = 3;
-export const DEFAULT_ATTEMPT_TIMEOUT_MS = 240_000;
+export const DEFAULT_ATTEMPT_TIMEOUT_MS = 140_000;
 export const DEFAULT_BACKOFF_MS = 15_000;
+const FORCE_KILL_GRACE_MS = 5_000;
 
 export function parseBrowsers(argv) {
   const browsers = argv.filter((arg) => !arg.startsWith('--'));
@@ -69,13 +70,63 @@ export async function installPlaywrightWithRetry({
   };
 }
 
+function terminateProcessTree(child, signal) {
+  if (!child.pid) return;
+  try {
+    if (process.platform !== 'win32') {
+      // Kill the entire detached process group so child apt-get/dpkg processes do not orphan locks.
+      process.kill(-child.pid, signal);
+    } else {
+      child.kill(signal);
+    }
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      // Process already exited.
+    }
+  }
+}
+
 function defaultRunAttempt(browsers, timeoutMs) {
-  const res = spawnSync('npx', ['playwright', 'install', '--with-deps', ...browsers], {
-    stdio: 'inherit',
-    timeout: timeoutMs,
-    killSignal: 'SIGTERM',
+  return new Promise((resolve) => {
+    const child = spawn('npx', ['playwright', 'install', '--with-deps', ...browsers], {
+      stdio: 'inherit',
+      detached: process.platform !== 'win32',
+    });
+
+    let settled = false;
+    let timedOut = false;
+    let forceKillTimer = null;
+
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (forceKillTimer) clearTimeout(forceKillTimer);
+      resolve(outcome);
+    };
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      terminateProcessTree(child, 'SIGTERM');
+      forceKillTimer = setTimeout(() => {
+        terminateProcessTree(child, 'SIGKILL');
+      }, FORCE_KILL_GRACE_MS);
+    }, timeoutMs);
+
+    child.on('error', (error) => {
+      finish({ status: 1, signal: null, error });
+    });
+
+    child.on('close', (code, signal) => {
+      finish({
+        status: code ?? 1,
+        signal: signal ?? null,
+        error: timedOut ? new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s`) : null,
+      });
+    });
   });
-  return { status: res.status ?? 1, signal: res.signal ?? null, error: res.error ?? null };
 }
 
 function defaultSleep(ms) {
