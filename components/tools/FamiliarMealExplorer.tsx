@@ -82,11 +82,9 @@ export function FamiliarMealExplorer() {
         <button type="button" className="hc-secondary-button" onClick={handleReset}>
           Reset tool
         </button>
-        {resetNotice && (
-          <p className="hc-tool-reset-status" role="status">
-            {resetNotice}
-          </p>
-        )}
+        <p className="hc-tool-reset-status" role="status">
+          {resetNotice}
+        </p>
       </div>
 
       <div className="hc-meal-detail" aria-live="polite">

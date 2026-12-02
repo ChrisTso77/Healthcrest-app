@@ -85,11 +85,9 @@ export function ShiftSleepTimeline() {
         <button type="button" className="hc-secondary-button" onClick={handleReset}>
           Reset tool
         </button>
-        {resetNotice && (
-          <p className="hc-tool-reset-status" role="status">
-            {resetNotice}
-          </p>
-        )}
+        <p className="hc-tool-reset-status" role="status">
+          {resetNotice}
+        </p>
       </div>
 
       <div className="hc-slider-control">
@@ -118,7 +116,10 @@ export function ShiftSleepTimeline() {
             value={timeline.sleepStartHour}
             aria-label="Planned main sleep window start hour"
             aria-valuetext={`${formatHour24(timeline.sleepStartHour)}`}
-            onChange={(event) => setSleepStartHour(wrapHour(Number(event.target.value)))}
+            onChange={(event) => {
+              setSleepStartHour(wrapHour(Number(event.target.value)));
+              setResetNotice('');
+            }}
           />
           <button
             type="button"

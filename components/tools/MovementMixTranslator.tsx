@@ -106,11 +106,9 @@ export function MovementMixTranslator() {
           Reset tool
         </button>
       </div>
-      {resetNotice && (
-        <p className="hc-tool-reset-status" role="status">
-          {resetNotice}
-        </p>
-      )}
+      <p className="hc-tool-reset-status" role="status">
+        {resetNotice}
+      </p>
 
       <fieldset className="hc-tool-fieldset">
         <legend>Adult guidance reference band</legend>
