@@ -133,8 +133,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright Browsers & Dependencies
-        run: node scripts/ci-install-playwright.mjs chromium
+      - name: Cache Playwright Chromium binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
+
+      - name: Install Playwright OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps chromium
+        timeout-minutes: 8
+
+      - name: Install Playwright Chromium binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
         timeout-minutes: 8
 
       - name: Build Next.js Application
@@ -214,8 +226,18 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Install Playwright
-        run: node scripts/ci-install-playwright.mjs chromium
+      - name: Cache Playwright Chromium binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
+      - name: Install Playwright OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps chromium
+        timeout-minutes: 8
+      - name: Install Playwright Chromium binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
         timeout-minutes: 8
       - name: Build preview profile
         run: npm run build
@@ -254,8 +276,18 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Install Firefox and WebKit
-        run: node scripts/ci-install-playwright.mjs firefox webkit
+      - name: Cache Playwright Firefox and WebKit binaries
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-ubuntu-24.04-${{ hashFiles('package-lock.json') }}-firefox-webkit
+      - name: Install Firefox and WebKit OS dependencies
+        run: node scripts/ci-install-playwright.mjs --mode=deps firefox webkit
+        timeout-minutes: 8
+      - name: Install Firefox and WebKit binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node scripts/ci-install-playwright.mjs --mode=browsers firefox webkit
         timeout-minutes: 8
       - name: Build production profile
         run: npm run build
