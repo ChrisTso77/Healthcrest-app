@@ -381,7 +381,7 @@ test('publishCheckRun exchanges RS256 JWT for scoped installation token and post
   assert.equal(verify('RSA-SHA256', Buffer.from(`${h}.${p}`), EPHEMERAL_PUBLIC_KEY_PEM, Buffer.from(s, 'base64url')), true);
   assert.deepEqual(JSON.parse(tokenReq.options.body), {
     repositories: ['Healthcrest-app'],
-    permissions: { checks: 'write' },
+    permissions: { checks: 'write', pull_requests: 'read' },
   });
 
   // 2. Check Run creation request
@@ -439,8 +439,10 @@ test('parseCliArgs parses flags cleanly and rejects unknown flags', () => {
   ]);
   assert.deepEqual(parsed, {
     attestationPath: '/tmp/att.json',
+    evidenceFilePath: null,
     repository: null,
     expectedHeadSha: HEAD_SHA,
+    expectedBaseSha: null,
     implementationAuthor: 'impl-bot',
     maxAgeSeconds: null,
     rejectDuplicates: false,
@@ -700,5 +702,203 @@ test('publishCheckRun rejects duplicate/replayed completed check runs when rejec
   assert.equal(requests.length, 2);
   assert.equal(requests[1].method, 'GET');
 });
+
+test('resolveEffectiveCliOptions enforces fail-closed defaults in live mode and allows offline dry-run', async () => {
+  const { parseCliArgs, resolveEffectiveCliOptions, DEFAULT_MAX_ATTESTATION_AGE_SECONDS } =
+    await import('./publish-verifier-check.mjs');
+
+  assert.throws(
+    () => resolveEffectiveCliOptions(parseCliArgs(['--attestation', '/tmp/a.json'])),
+    /Fail-closed live mode requires --expected-head-sha/,
+  );
+  assert.throws(
+    () =>
+      resolveEffectiveCliOptions(
+        parseCliArgs(['--attestation', '/tmp/a.json', '--expected-head-sha', HEAD_SHA, '--max-age-seconds', '0']),
+      ),
+    /prohibits --max-age-seconds 0/,
+  );
+
+  const live = resolveEffectiveCliOptions(
+    parseCliArgs(['--attestation', '/tmp/a.json', '--expected-head-sha', HEAD_SHA]),
+  );
+  assert.equal(live.maxAgeSeconds, DEFAULT_MAX_ATTESTATION_AGE_SECONDS);
+  assert.equal(live.rejectDuplicates, true);
+  assert.equal(live.verifyPrState, true);
+
+  const dry = resolveEffectiveCliOptions(parseCliArgs(['--attestation', '/tmp/a.json', '--dry-run']));
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.verifyPrState, false);
+});
+
+test('loadVerifierCredentials resolves symlinks via realpath and rejects external symlinks pointing inside repo', async () => {
+  const { mkdtemp, symlink, writeFile, rm } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const pathMod = await import('node:path');
+  const { loadVerifierCredentials } = await import('./publish-verifier-check.mjs');
+
+  const fakeRepo = await mkdtemp(pathMod.join(os.tmpdir(), 'hc-verifier-repo-'));
+  const externalDir = await mkdtemp(pathMod.join(os.tmpdir(), 'hc-verifier-ext-'));
+  try {
+    const insideKey = pathMod.join(fakeRepo, 'leaked.pem');
+    await writeFile(insideKey, EPHEMERAL_PRIVATE_KEY_PEM, 'utf8');
+    const externalSymlink = pathMod.join(externalDir, 'link-to-repo.pem');
+    await symlink(insideKey, externalSymlink);
+
+    await assert.rejects(
+      () =>
+        loadVerifierCredentials(
+          {
+            VERIFIER_GITHUB_APP_ID: '12345',
+            VERIFIER_GITHUB_INSTALLATION_ID: '67890',
+            VERIFIER_GITHUB_PRIVATE_KEY_FILE: externalSymlink,
+          },
+          { repoRoot: fakeRepo },
+        ),
+      /resolved target lies inside the repository/,
+    );
+  } finally {
+    await rm(fakeRepo, { recursive: true, force: true });
+    await rm(externalDir, { recursive: true, force: true });
+  }
+});
+
+test('publishCheckRun follows Link pagination for duplicate detection and rejects cross-origin Link URLs', async () => {
+  const { parseNextLinkUrl } = await import('./publish-verifier-check.mjs');
+  assert.throws(
+    () =>
+      parseNextLinkUrl('<https://evil.example/repos/x/y/check-runs?page=2>; rel="next"', 'https://api.github.com'),
+    /Refusing cross-origin pagination URL/,
+  );
+
+  const attestation = makeValidAttestation();
+  const expectedExternalId = `pr-${attestation.prNumber}-${attestation.headSha.slice(0, 12)}`;
+  const visited = [];
+
+  const mockFetch = async (url, init) => {
+    visited.push(`${init.method} ${url}`);
+    if (url.includes('/access_tokens')) {
+      return new Response(JSON.stringify({ token: 'ghs_ephemeral_test_token_12345678' }), { status: 201 });
+    }
+    if (url.includes('page=2')) {
+      return new Response(
+        JSON.stringify({
+          check_runs: [
+            { id: 1002, name: CHECK_RUN_NAME, status: 'completed', external_id: expectedExternalId },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.includes('/check-runs?check_name=')) {
+      assert.match(url, /per_page=100/);
+      return new Response(
+        JSON.stringify({
+          check_runs: [{ id: 1001, name: CHECK_RUN_NAME, status: 'completed', external_id: 'pr-1-000000000000' }],
+        }),
+        {
+          status: 200,
+          headers: {
+            link: '<https://api.github.com/repos/ChrisTso77/Healthcrest-app/commits/abc/check-runs?page=2>; rel="next"',
+          },
+        },
+      );
+    }
+    throw new Error(`Unexpected call: ${url}`);
+  };
+
+  await assert.rejects(
+    () =>
+      publishCheckRun({
+        attestation,
+        expectedHeadSha: HEAD_SHA,
+        rejectDuplicates: true,
+        credentials: { appId: '12345', installationId: '67890', privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM },
+        fetchImpl: mockFetch,
+      }),
+    /Duplicate or replayed check run rejected/,
+  );
+  assert.equal(visited.length, 3);
+});
+
+test('publishCheckRun live PR state guard rejects closed PR, mismatched live head, and mismatched live base', async () => {
+  const attestation = makeValidAttestation();
+  const creds = { appId: '12345', installationId: '67890', privateKeyPem: EPHEMERAL_PRIVATE_KEY_PEM };
+
+  const makeFetch = (prPayload) => async (url) => {
+    if (url.includes('/access_tokens')) {
+      return new Response(JSON.stringify({ token: 'ghs_ephemeral_test_token_12345678' }), { status: 201 });
+    }
+    if (url.includes(`/pulls/${attestation.prNumber}`)) {
+      return new Response(JSON.stringify(prPayload), { status: 200 });
+    }
+    throw new Error(`Should not POST check run when PR state fails: ${url}`);
+  };
+
+  await assert.rejects(
+    () =>
+      publishCheckRun({
+        attestation,
+        expectedHeadSha: HEAD_SHA,
+        verifyPrState: true,
+        credentials: creds,
+        fetchImpl: makeFetch({ state: 'closed', head: { sha: HEAD_SHA }, base: { sha: BASE_SHA } }),
+      }),
+    /PR #\d+ is not open/,
+  );
+
+  await assert.rejects(
+    () =>
+      publishCheckRun({
+        attestation,
+        expectedHeadSha: HEAD_SHA,
+        verifyPrState: true,
+        credentials: creds,
+        fetchImpl: makeFetch({ state: 'open', head: { sha: '9'.repeat(40) }, base: { sha: BASE_SHA } }),
+      }),
+    /Stale PR head rejected/,
+  );
+
+  await assert.rejects(
+    () =>
+      publishCheckRun({
+        attestation,
+        expectedHeadSha: HEAD_SHA,
+        verifyPrState: true,
+        credentials: creds,
+        fetchImpl: makeFetch({ state: 'open', head: { sha: HEAD_SHA }, base: { sha: '8'.repeat(40) } }),
+      }),
+    /Stale PR base rejected/,
+  );
+});
+
+test('validateAttestation verifies expectedBaseSha and cryptographic evidenceBytes SHA-256 authenticity', async () => {
+  const { computeEvidenceDigest } = await import('./publish-verifier-check.mjs');
+  const rawEvidence = Buffer.from('{"suite":"phase9","status":"pass"}', 'utf8');
+  const realDigest = computeEvidenceDigest(rawEvidence);
+
+  const validAtt = makeValidAttestation({ evidenceDigest: `sha256:${realDigest}` });
+  assert.equal(
+    validateAttestation(validAtt, { expectedBaseSha: BASE_SHA, evidenceBytes: rawEvidence }).outcome,
+    'PASS',
+  );
+
+  assert.throws(
+    () => validateAttestation(validAtt, { expectedBaseSha: '7'.repeat(40) }),
+    /Mismatched PR base commit/,
+  );
+
+  assert.throws(
+    () => validateAttestation(validAtt, { evidenceBytes: Buffer.from('tampered', 'utf8') }),
+    /SHA-256 digest of supplied evidence bundle does not match/,
+  );
+
+  const nonHexAtt = makeValidAttestation({ evidenceDigest: 'private-evidence:report-001' });
+  assert.throws(
+    () => validateAttestation(nonHexAtt, { evidenceBytes: rawEvidence }),
+    /must be a SHA-256 hex digest when --evidence-file is verified/,
+  );
+});
+
 
 

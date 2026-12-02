@@ -1,5 +1,5 @@
 import { createHash, createPrivateKey, sign, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -190,6 +190,17 @@ export function validateAttestation(attestation, options = {}) {
     }
   }
 
+  if (options.expectedBaseSha !== undefined && options.expectedBaseSha !== null) {
+    if (typeof options.expectedBaseSha !== 'string' || !SHA40_RE.test(options.expectedBaseSha)) {
+      throw new Error('Option "expectedBaseSha" must be a 40-character lowercase hex SHA.');
+    }
+    if (baseSha !== options.expectedBaseSha) {
+      throw new Error(
+        `Mismatched PR base commit: attestation baseSha (${baseSha}) does not match expectedBaseSha (${options.expectedBaseSha}).`,
+      );
+    }
+  }
+
   if (!Array.isArray(changedFiles) || changedFiles.length === 0) {
     throw new Error('Attestation field "changedFiles" must be a non-empty array of repository paths.');
   }
@@ -275,6 +286,23 @@ export function validateAttestation(attestation, options = {}) {
     );
   }
   assertNoEmbeddedSecrets(evidenceDigest, 'evidenceDigest');
+
+  if (options.evidenceBytes !== undefined && options.evidenceBytes !== null) {
+    const normalizedExpectedHex = evidenceDigest.startsWith('sha256:')
+      ? evidenceDigest.slice('sha256:'.length)
+      : evidenceDigest;
+    if (!SHA256_RE.test(normalizedExpectedHex)) {
+      throw new Error(
+        'Evidence authenticity check failed: attestation "evidenceDigest" must be a SHA-256 hex digest when --evidence-file is verified.',
+      );
+    }
+    const actualHex = computeEvidenceDigest(options.evidenceBytes);
+    if (!constantTimeHexEqual(actualHex, normalizedExpectedHex)) {
+      throw new Error(
+        'Evidence authenticity check failed: SHA-256 digest of supplied evidence bundle does not match attestation "evidenceDigest".',
+      );
+    }
+  }
 
   if (typeof outcome !== 'string' || !ALLOWED_OUTCOMES.has(outcome)) {
     throw new Error('Attestation field "outcome" must be strictly "PASS" or "FAIL".');
@@ -551,8 +579,25 @@ export async function loadVerifierCredentials(environment = process.env, { repoR
         'Refusing to read VERIFIER_GITHUB_PRIVATE_KEY_FILE from inside the repository; store verifier private keys strictly outside the repo.',
       );
     }
+    let resolvedKeyFile;
     try {
-      privateKeyPem = await readFile(keyFile, 'utf8');
+      resolvedKeyFile = await realpath(keyFile);
+    } catch {
+      throw new Error('Unable to resolve VERIFIER_GITHUB_PRIVATE_KEY_FILE at the configured external path.');
+    }
+    let resolvedRepoRoot;
+    try {
+      resolvedRepoRoot = await realpath(repoRoot);
+    } catch {
+      resolvedRepoRoot = path.resolve(repoRoot);
+    }
+    if (isPathInsideDirectory(resolvedKeyFile, resolvedRepoRoot)) {
+      throw new Error(
+        'Refusing to read VERIFIER_GITHUB_PRIVATE_KEY_FILE because its resolved target lies inside the repository; store verifier private keys strictly outside the repo.',
+      );
+    }
+    try {
+      privateKeyPem = await readFile(resolvedKeyFile, 'utf8');
     } catch {
       throw new Error('Unable to read VERIFIER_GITHUB_PRIVATE_KEY_FILE from the configured external path.');
     }
@@ -562,6 +607,28 @@ export async function loadVerifierCredentials(environment = process.env, { repoR
 
   parseRsaPrivateKey(privateKeyPem);
   return { appId, installationId, privateKeyPem };
+}
+
+export function parseNextLinkUrl(linkHeader, apiBaseUrl = DEFAULT_API_BASE_URL) {
+  if (typeof linkHeader !== 'string' || !linkHeader.trim()) return null;
+  const expectedOrigin = new URL(apiBaseUrl).origin;
+  const parts = linkHeader.split(',');
+  for (const part of parts) {
+    const match = part.match(/<([^>]+)>\s*;\s*rel="next"/i);
+    if (match) {
+      let parsed;
+      try {
+        parsed = new URL(match[1]);
+      } catch {
+        throw new Error('GitHub pagination Link header contained an invalid next URL.');
+      }
+      if (parsed.origin !== expectedOrigin) {
+        throw new Error('Refusing cross-origin pagination URL returned by GitHub Link header.');
+      }
+      return parsed.href;
+    }
+  }
+  return null;
 }
 
 export async function exchangeInstallationToken({
@@ -598,7 +665,7 @@ export async function exchangeInstallationToken({
       },
       body: JSON.stringify({
         repositories: [repo],
-        permissions: { checks: 'write' },
+        permissions: { checks: 'write', pull_requests: 'read' },
       }),
     });
   } catch {
@@ -626,13 +693,77 @@ export async function exchangeInstallationToken({
   };
 }
 
+export const MAX_DUPLICATE_CHECK_PAGES = 20;
+
+export async function verifyLivePullRequestState({
+  owner,
+  repo,
+  prNumber,
+  expectedHeadSha,
+  expectedBaseSha,
+  installationToken,
+  apiBaseUrl = DEFAULT_API_BASE_URL,
+  fetchImpl = fetch,
+}) {
+  const baseUrl = apiBaseUrl.replace(/\/+$/, '');
+  const prEndpoint = `${baseUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls/${encodeURIComponent(String(prNumber))}`;
+  let prResponse;
+  try {
+    prResponse = await fetchImpl(prEndpoint, {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${installationToken}`,
+        'User-Agent': 'healthcrest-independent-verifier',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+  } catch {
+    throw new Error('GitHub pull request state query failed due to a network or timeout error.');
+  }
+  if (!prResponse.ok) {
+    throw new Error(`GitHub pull request state query was rejected (HTTP ${prResponse.status}).`);
+  }
+  let prBody;
+  try {
+    prBody = await prResponse.json();
+  } catch {
+    throw new Error('GitHub pull request state response was not valid JSON.');
+  }
+  if (!isPlainObject(prBody) || typeof prBody.state !== 'string') {
+    throw new Error('GitHub pull request state response was malformed.');
+  }
+  if (prBody.state !== 'open') {
+    throw new Error(
+      `Refusing to publish check run: PR #${prNumber} is not open (state: "${prBody.state}").`,
+    );
+  }
+  const liveHeadSha = isPlainObject(prBody.head) ? prBody.head.sha : null;
+  const liveBaseSha = isPlainObject(prBody.base) ? prBody.base.sha : null;
+  if (liveHeadSha !== expectedHeadSha) {
+    throw new Error(
+      `Stale PR head rejected: live PR #${prNumber} head (${String(liveHeadSha)}) does not match attestation headSha (${expectedHeadSha}).`,
+    );
+  }
+  if (liveBaseSha !== expectedBaseSha) {
+    throw new Error(
+      `Stale PR base rejected: live PR #${prNumber} base (${String(liveBaseSha)}) does not match attestation baseSha (${expectedBaseSha}).`,
+    );
+  }
+}
+
 export async function publishCheckRun({
   attestation,
   repository = DEFAULT_REPOSITORY,
   expectedHeadSha,
+  expectedBaseSha,
+  evidenceBytes,
   implementationAuthor,
   maxAgeSeconds,
   rejectDuplicates = false,
+  verifyPrState = false,
   credentials,
   apiBaseUrl = DEFAULT_API_BASE_URL,
   fetchImpl = fetch,
@@ -642,6 +773,8 @@ export async function publishCheckRun({
   const { owner, repo, fullName } = validateRepository(repository);
   const payload = buildCheckRunPayload(attestation, {
     expectedHeadSha,
+    expectedBaseSha,
+    evidenceBytes,
     implementationAuthor,
     maxAgeSeconds,
     now,
@@ -679,45 +812,71 @@ export async function publishCheckRun({
 
   const baseUrl = apiBaseUrl.replace(/\/+$/, '');
 
+  if (verifyPrState) {
+    await verifyLivePullRequestState({
+      owner,
+      repo,
+      prNumber: attestation.prNumber,
+      expectedHeadSha: attestation.headSha,
+      expectedBaseSha: attestation.baseSha,
+      installationToken,
+      apiBaseUrl: baseUrl,
+      fetchImpl,
+    });
+  }
+
   if (rejectDuplicates) {
-    const existingEndpoint = `${baseUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(payload.head_sha)}/check-runs?check_name=${encodeURIComponent(CHECK_RUN_NAME)}`;
-    let existingResponse;
-    try {
-      existingResponse = await fetchImpl(existingEndpoint, {
-        method: 'GET',
-        redirect: 'error',
-        signal: AbortSignal.timeout(15_000),
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${installationToken}`,
-          'User-Agent': 'healthcrest-independent-verifier',
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
-      });
-    } catch {
-      throw new Error('GitHub duplicate check-run query failed due to a network or timeout error.');
-    }
-    if (!existingResponse.ok) {
-      throw new Error(`GitHub duplicate check-run query was rejected (HTTP ${existingResponse.status}).`);
-    }
-    let existingBody;
-    try {
-      existingBody = await existingResponse.json();
-    } catch {
-      throw new Error('GitHub duplicate check-run response was not valid JSON.');
-    }
-    const existingRuns = Array.isArray(existingBody?.check_runs) ? existingBody.check_runs : [];
-    const duplicate = existingRuns.find(
-      (run) =>
-        isPlainObject(run) &&
-        run.name === CHECK_RUN_NAME &&
-        run.external_id === payload.external_id &&
-        run.status === 'completed',
-    );
-    if (duplicate) {
-      throw new Error(
-        `Duplicate or replayed check run rejected: "${CHECK_RUN_NAME}" (${payload.external_id}) already exists for commit ${payload.head_sha}.`,
+    let nextUrl = `${baseUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(payload.head_sha)}/check-runs?check_name=${encodeURIComponent(CHECK_RUN_NAME)}&per_page=100`;
+    let pagesFetched = 0;
+    while (nextUrl) {
+      if (pagesFetched >= MAX_DUPLICATE_CHECK_PAGES) {
+        throw new Error(
+          `GitHub duplicate check-run query exceeded maximum pagination bound (${MAX_DUPLICATE_CHECK_PAGES} pages); failing closed.`,
+        );
+      }
+      pagesFetched += 1;
+      let existingResponse;
+      try {
+        existingResponse = await fetchImpl(nextUrl, {
+          method: 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15_000),
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${installationToken}`,
+            'User-Agent': 'healthcrest-independent-verifier',
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        });
+      } catch {
+        throw new Error('GitHub duplicate check-run query failed due to a network or timeout error.');
+      }
+      if (!existingResponse.ok) {
+        throw new Error(`GitHub duplicate check-run query was rejected (HTTP ${existingResponse.status}).`);
+      }
+      let existingBody;
+      try {
+        existingBody = await existingResponse.json();
+      } catch {
+        throw new Error('GitHub duplicate check-run response was not valid JSON.');
+      }
+      const existingRuns = Array.isArray(existingBody?.check_runs) ? existingBody.check_runs : [];
+      const duplicate = existingRuns.find(
+        (run) =>
+          isPlainObject(run) &&
+          run.name === CHECK_RUN_NAME &&
+          run.external_id === payload.external_id &&
+          run.status === 'completed',
       );
+      if (duplicate) {
+        throw new Error(
+          `Duplicate or replayed check run rejected: "${CHECK_RUN_NAME}" (${payload.external_id}) already exists for commit ${payload.head_sha}.`,
+        );
+      }
+      const linkHeader = typeof existingResponse.headers?.get === 'function'
+        ? existingResponse.headers.get('link')
+        : null;
+      nextUrl = parseNextLinkUrl(linkHeader, baseUrl);
     }
   }
 
@@ -770,8 +929,10 @@ export async function publishCheckRun({
 export function parseCliArgs(argv) {
   const options = {
     attestationPath: null,
+    evidenceFilePath: null,
     repository: null,
     expectedHeadSha: null,
+    expectedBaseSha: null,
     implementationAuthor: null,
     maxAgeSeconds: null,
     rejectDuplicates: false,
@@ -796,12 +957,18 @@ export function parseCliArgs(argv) {
     } else if (arg === '--attestation') {
       options.attestationPath = argv[++i] ?? null;
       if (!options.attestationPath) throw new Error('Flag --attestation requires a file path.');
+    } else if (arg === '--evidence-file') {
+      options.evidenceFilePath = argv[++i] ?? null;
+      if (!options.evidenceFilePath) throw new Error('Flag --evidence-file requires a file path.');
     } else if (arg === '--repository') {
       options.repository = argv[++i] ?? null;
       if (!options.repository) throw new Error('Flag --repository requires an owner/repo value.');
     } else if (arg === '--expected-head-sha') {
       options.expectedHeadSha = argv[++i] ?? null;
       if (!options.expectedHeadSha) throw new Error('Flag --expected-head-sha requires a 40-char lowercase hex SHA.');
+    } else if (arg === '--expected-base-sha') {
+      options.expectedBaseSha = argv[++i] ?? null;
+      if (!options.expectedBaseSha) throw new Error('Flag --expected-base-sha requires a 40-char lowercase hex SHA.');
     } else if (arg === '--reject-author') {
       options.implementationAuthor = argv[++i] ?? null;
       if (!options.implementationAuthor) throw new Error('Flag --reject-author requires an actor identifier.');
@@ -813,16 +980,43 @@ export function parseCliArgs(argv) {
   return options;
 }
 
+export function resolveEffectiveCliOptions(cli) {
+  if (cli.dryRun) {
+    return {
+      ...cli,
+      verifyPrState: false,
+    };
+  }
+  if (!cli.expectedHeadSha) {
+    throw new Error(
+      'Fail-closed live mode requires --expected-head-sha <40-char-sha> (use --dry-run for offline validation).',
+    );
+  }
+  if (cli.maxAgeSeconds === 0) {
+    throw new Error(
+      'Fail-closed live mode prohibits --max-age-seconds 0; attestations must enforce a bounded freshness window.',
+    );
+  }
+  return {
+    ...cli,
+    maxAgeSeconds: cli.maxAgeSeconds ?? DEFAULT_MAX_ATTESTATION_AGE_SECONDS,
+    rejectDuplicates: true,
+    verifyPrState: true,
+  };
+}
+
 function usageText() {
   return [
     'Usage: node scripts/publish-verifier-check.mjs --attestation <file.json> [options]',
     '',
     'Options:',
     '  --attestation <path>        Path to the verification attestation JSON file (required)',
-    '  --expected-head-sha <sha>   Guard: require attestation.headSha to match this exact 40-char SHA',
+    '  --expected-head-sha <sha>   Guard: require attestation.headSha to match this exact 40-char SHA (required in live mode)',
+    '  --expected-base-sha <sha>   Guard: require attestation.baseSha to match this exact 40-char SHA',
+    '  --evidence-file <path>      Guard: cryptographically verify SHA-256 of evidence bundle matches attestation.evidenceDigest',
     '  --reject-author <actor>     Guard: reject if verifierIdentity matches implementation author',
-    `  --max-age-seconds <sec>     Guard: reject attestations older than <sec> seconds (0 disables; recommended ${DEFAULT_MAX_ATTESTATION_AGE_SECONDS})`,
-    '  --reject-duplicates         Guard: query commit check-runs and reject replaying an existing completed external_id',
+    `  --max-age-seconds <sec>     Guard: reject attestations older than <sec> seconds (live default: ${DEFAULT_MAX_ATTESTATION_AGE_SECONDS}; 0 prohibited in live mode)`,
+    '  --reject-duplicates         Guard: paginated duplicate check-run guard (always ON in live mode)',
     `  --repository <owner/repo>   Target repository (default: ${DEFAULT_REPOSITORY})`,
     '  --dry-run                   Validate attestation & print redacted Check Run payload without contacting GitHub',
     '  -h, --help                  Show this usage message',
@@ -836,14 +1030,15 @@ function usageText() {
 
 async function main() {
   try {
-    const cli = parseCliArgs(process.argv.slice(2));
-    if (cli.help) {
+    const parsedCli = parseCliArgs(process.argv.slice(2));
+    if (parsedCli.help) {
       console.log(usageText());
       return;
     }
-    if (!cli.attestationPath) {
+    if (!parsedCli.attestationPath) {
       throw new Error('Missing required flag --attestation <file.json>. Use --help for usage.');
     }
+    const cli = resolveEffectiveCliOptions(parsedCli);
 
     let rawJson;
     try {
@@ -859,15 +1054,27 @@ async function main() {
       throw new Error('Attestation file does not contain valid JSON.');
     }
 
+    let evidenceBytes = null;
+    if (cli.evidenceFilePath) {
+      try {
+        evidenceBytes = await readFile(cli.evidenceFilePath);
+      } catch {
+        throw new Error(`Unable to read evidence bundle file at "${cli.evidenceFilePath}".`);
+      }
+    }
+
     const repository = cli.repository || process.env.VERIFIER_GITHUB_REPOSITORY || DEFAULT_REPOSITORY;
     const credentials = cli.dryRun ? null : await loadVerifierCredentials(process.env);
     const result = await publishCheckRun({
       attestation,
       repository,
       expectedHeadSha: cli.expectedHeadSha,
+      expectedBaseSha: cli.expectedBaseSha,
+      evidenceBytes,
       implementationAuthor: cli.implementationAuthor,
       maxAgeSeconds: cli.maxAgeSeconds,
       rejectDuplicates: cli.rejectDuplicates,
+      verifyPrState: cli.verifyPrState,
       credentials,
       dryRun: cli.dryRun,
     });

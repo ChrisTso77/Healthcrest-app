@@ -374,7 +374,7 @@ Execute these 6 steps in order when back at your home workstation (estimated tim
 1. **Create GitHub App (`healthcrest-independent-verifier`):**
    - GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
    - Webhook: **Active = OFF**.
-   - Permissions: **Checks = Read & write**, **Metadata = Read-only** (leave every other permission at *No access*).
+   - Permissions: **Checks = Read & write**, **Pull requests = Read-only**, **Metadata = Read-only** (leave every other permission at *No access*).
    - Where can this GitHub App be installed?: **Only on this account**.
    - Record the numeric **App ID** (`VERIFIER_GITHUB_APP_ID` / `<APP_INTEGRATION_ID>`).
 2. **Generate & Store Private Key Outside Git:**
@@ -391,11 +391,13 @@ Execute these 6 steps in order when back at your home workstation (estimated tim
 
 ---
 
-## 10. Replay Protection, Stale-Attestation Rejection & Credential Recovery (Phase 7 Hardening)
+## 10. Replay Protection, Fail-Closed Live Defaults, Evidence Authenticity & Credential Recovery (Phase 7 & 9 Hardening)
 
-- **Stale-Attestation Window (`--max-age-seconds 3600`):** Pass `--max-age-seconds 3600` in live operations so attestations older than 1 hour (or future-dated beyond 300 seconds clock skew) fail closed before any token exchange or Check Run API call.
-- **Duplicate / Replay Check-Run Guard (`--reject-duplicates`):** Pass `--reject-duplicates` in live operations to query `GET /repos/{owner}/{repo}/commits/{headSha}/check-runs?check_name=Independent+Verifier+Gate` first and reject replaying an already-completed `external_id` (`pr-<N>-<sha12>`).
-- **Evidence Authenticity (`computeEvidenceDigest`):** Generate `evidenceDigest` deterministically with SHA-256 over the immutable verification evidence bundle before publishing, binding the Check Run summary to verifiable audit artifacts.
+- **Fail-Closed Live CLI Defaults:** Running without `--dry-run` strictly requires `--expected-head-sha <40-char-sha>`, defaults `--max-age-seconds` to `3600` (prohibiting `--max-age-seconds 0` in live mode), enforces paginated duplicate rejection (`rejectDuplicates: true`), and enforces live PR state binding (`verifyPrState: true`).
+- **Live PR State Binding (`Pull requests: Read-only`):** Before creating a Check Run, live mode queries `GET /repos/{owner}/{repo}/pulls/{prNumber}` and fails closed unless the PR is `open` and its live `head.sha` and `base.sha` match the attestation.
+- **Paginated Duplicate / Replay Check-Run Guard:** Live mode queries `GET /repos/{owner}/{repo}/commits/{headSha}/check-runs?check_name=Independent+Verifier+Gate&per_page=100`, follows same-origin RFC 5988 `Link: rel="next"` pagination headers (bounded to 20 pages), and rejects replaying any completed `external_id` (`pr-<N>-<sha12>`).
+- **Symlink-Safe External Key Check:** `loadVerifierCredentials` resolves `VERIFIER_GITHUB_PRIVATE_KEY_FILE` and `repoRoot` with `fs.realpath` before validating outside-repo isolation, rejecting symlinks pointing inside the repository.
+- **Evidence Authenticity (`--evidence-file` & `computeEvidenceDigest`):** Supply `--evidence-file <path>` to cryptographically verify (via constant-time SHA-256 comparison) that the immutable verification evidence bundle matches `attestation.evidenceDigest`.
 - **Credential Compromise / Loss Recovery:**
   1. Immediately revoke the compromised private key in GitHub App Settings → **Private keys** → **Delete** (invalidates all future JWT signing instantly; installation tokens expire automatically within 1 hour).
   2. Generate a new RSA private key outside any Git repository (`chmod 600` / owner-only Windows ACLs) and audit recent Check Runs on `ChrisTso77/Healthcrest-app` for unauthorized attestations.
