@@ -6,7 +6,9 @@ Updated 2 December 2026. Reconciled against verified protected `main` and live c
 
 - Protected `main` and live `https://www.healthcrest.uk` serve `7775159c9e45eb736c9203e487158ba6c25d3b1c`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
 - Sequentially integrated and live-smoke-verified PRs since 1 December baseline `35cb1eda`:
-  - **PR #159 / #160 (`0fb1de9f`)**: Phase 5 owner-approved publication of the four interactive educational tools at `/learn/tools` + `SG-01`–`SG-06` all-ages safeguarding controls (`alcoholUnits: 0` optimal presets, age-scope notices, UK 4-nation/Childline/Shout/BSL `<UrgentSupport />`, external adult-only Body Scanner wrapper notice, `Clear page now`).
+  - **PR #160 (`32fbffbf`)**: Salvaged historical security policies, ASVS 5.0.0 register & preview-release script (`#139/#140`).
+  - **PR #164 (`40cae08`)**: `SG-01`–`SG-06` all-ages safeguarding controls (`alcoholUnits: 0` optimal presets, age-scope notices, UK 4-nation/Childline/Shout/BSL `<UrgentSupport />`, external adult-only Body Scanner wrapper notice, `Clear page now`).
+  - **PR #165 (`0fb1de9f`)**: Phase 5 owner-approved publication of the four interactive educational tools at `/learn/tools`.
   - **PR #161 (`09a521b`)**: `HC-403` Explorer mobile TBT optimization (lazy settings drawer, dynamic legacy import, desktop-scoped backdrop blur).
   - **PR #163 (`d83ea655`)**: UI and accessibility polish (unfocused skip-link clipping, Planner duplicate print `<h1>`, hero video letterboxing, Return-to-plan CTA parity).
   - **PR #168 (`801c54dc`)**: `HC-606` dependency security and CI reliability (`npm audit --omit=dev` and `npm audit` both **0 vulnerabilities**; bounded `scripts/ci-install-playwright.mjs` helper; `smoke 46868573553` PASS; post-merge CI `46868449629` PASS).
