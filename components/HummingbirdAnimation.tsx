@@ -26,11 +26,18 @@ export function HummingbirdAnimation() {
         {reducedMotion || unavailable ? (
           // A still from the same video preserves the composition without motion.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src="/media/healthcrest-hummingbird-still.jpg" alt="" width={960} height={540} />
+          <img
+            src="/media/healthcrest-hummingbird-still.jpg"
+            alt=""
+            width={960}
+            height={540}
+            fetchPriority="high"
+            decoding="async"
+          />
         ) : (
           <video ref={video} src="/media/healthcrest-hummingbird-opaque.webm" width={960} height={540}
-            poster="/media/healthcrest-hummingbird-still.jpg" autoPlay={!paused} muted loop playsInline
-            preload="metadata" aria-hidden="true" onError={() => setUnavailable(true)} />
+            poster="/media/healthcrest-hummingbird-still.jpg" muted loop playsInline
+            preload="none" aria-hidden="true" onError={() => setUnavailable(true)} />
         )}
       </div>
       {!reducedMotion && !unavailable && (
