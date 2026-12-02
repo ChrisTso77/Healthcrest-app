@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { HabitPillar, SavedHabitDraft } from '@/lib/education/habitDraft';
 import {
   ENCRYPTED_BACKUP_DEFAULT_ITERATIONS,
@@ -76,6 +76,14 @@ type LoadedBackupState =
 export function EncryptedBackupPrototype() {
   const id = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const restoreSeqRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      restoreSeqRef.current += 1;
+    },
+    [],
+  );
 
   // In-memory synthetic plan only (Model 2: zero localStorage/sessionStorage persistence)
   const [plan, setPlan] = useState<SavedHabitDraft>(() => structuredClone(INITIAL_SAMPLE_PLAN));
@@ -212,6 +220,8 @@ export function EncryptedBackupPrototype() {
   }
 
   async function handleFileSelect(file: File | undefined) {
+    const seq = ++restoreSeqRef.current;
+    setIsDecrypting(false);
     if (!file) return;
     if (file.size === 0 || file.size > ENCRYPTED_BACKUP_MAX_BYTES) {
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -223,8 +233,10 @@ export function EncryptedBackupPrototype() {
     }
     try {
       const raw = await file.text();
+      if (seq !== restoreSeqRef.current) return;
       inspectRawPayload(raw, file.name.slice(0, 120));
     } catch {
+      if (seq !== restoreSeqRef.current) return;
       setLoaded({ kind: 'none' });
       setRestoreError('The selected file could not be read. Your current page draft is unchanged.');
     }
@@ -233,6 +245,7 @@ export function EncryptedBackupPrototype() {
   async function handleDecrypt(event: React.FormEvent) {
     event.preventDefault();
     if (loaded.kind !== 'encrypted-locked') return;
+    const seq = ++restoreSeqRef.current;
     setRestoreError('');
 
     if (restorePassphrase.length === 0) {
@@ -245,6 +258,7 @@ export function EncryptedBackupPrototype() {
     const startedAt = performance.now();
     try {
       const draft = await decryptHabitBackup(loaded.raw, restorePassphrase);
+      if (seq !== restoreSeqRef.current) return;
       const decryptMs = Math.max(1, Math.round(performance.now() - startedAt));
       setLoaded({
         kind: 'encrypted-unlocked',
@@ -258,6 +272,7 @@ export function EncryptedBackupPrototype() {
         `Backup decrypted locally in ${decryptMs} ms and validated against the Habit Planner schema. Review below before replacing your page draft.`,
       );
     } catch (error) {
+      if (seq !== restoreSeqRef.current) return;
       const message =
         error instanceof EncryptedBackupError
           ? error.message
@@ -265,11 +280,15 @@ export function EncryptedBackupPrototype() {
       setRestoreError(`${message} Your current page draft is unchanged.`);
       setRestoreStatus('');
     } finally {
-      setIsDecrypting(false);
+      if (seq === restoreSeqRef.current) {
+        setIsDecrypting(false);
+      }
     }
   }
 
   function handleApplyRestored(draft: SavedHabitDraft) {
+    restoreSeqRef.current += 1;
+    setIsDecrypting(false);
     setPlan(structuredClone(draft));
     setLoaded({ kind: 'none' });
     setRestorePassphrase('');
@@ -282,6 +301,8 @@ export function EncryptedBackupPrototype() {
   }
 
   function handleCancelRestore() {
+    restoreSeqRef.current += 1;
+    setIsDecrypting(false);
     setLoaded({ kind: 'none' });
     setRestorePassphrase('');
     setShowRestorePassphrase(false);

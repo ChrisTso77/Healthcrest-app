@@ -200,4 +200,106 @@ describe('HC-609 optional encrypted Habit Planner backup prototype', () => {
     expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1', CI: 'true' })).toBe(false);
     expect(editorialPreviewEnabled({ HEALTHCREST_EDITORIAL_PREVIEW: '1' })).toBe(true);
   });
+
+  it('fails closed with CRYPTO_UNAVAILABLE when Web Crypto API is absent (unsupported browser)', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      await expect(encryptHabitBackup(sampleDraft, VALID_PASSPHRASE)).rejects.toMatchObject({
+        name: 'EncryptedBackupError',
+        code: 'CRYPTO_UNAVAILABLE',
+      });
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(globalThis, 'crypto', descriptor);
+      }
+    }
+  });
+
+  it('rejects malformed base64, wrong salt/IV lengths, truncated ciphertext, and non-integer iterations before deriving keys', () => {
+    const baseEnvelope = {
+      format: ENCRYPTED_BACKUP_FORMAT,
+      version: 1,
+      kdf: 'PBKDF2',
+      hash: 'SHA-256',
+      iterations: ENCRYPTED_BACKUP_DEFAULT_ITERATIONS,
+      cipher: 'AES-GCM',
+      keyLength: 256,
+      salt: Buffer.alloc(16, 1).toString('base64'),
+      iv: Buffer.alloc(12, 2).toString('base64'),
+      ciphertext: Buffer.alloc(32, 3).toString('base64'),
+    };
+    expect(parseEncryptedEnvelope(JSON.stringify(baseEnvelope))).not.toBeNull();
+
+    // Wrong salt byte length (12 instead of 16)
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, salt: Buffer.alloc(12, 1).toString('base64') })),
+    ).toBeNull();
+    // Wrong IV byte length (16 instead of 12)
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, iv: Buffer.alloc(16, 2).toString('base64') })),
+    ).toBeNull();
+    // Truncated ciphertext (<17 bytes: cannot hold 16-byte GCM tag + >=1 byte plaintext)
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, ciphertext: Buffer.alloc(16, 3).toString('base64') })),
+    ).toBeNull();
+    // Invalid base64 characters
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, ciphertext: 'not!valid!base64!' })),
+    ).toBeNull();
+    // Non-integer iterations
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, iterations: 600_000.5 })),
+    ).toBeNull();
+    // Unknown cipher / keyLength
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, cipher: 'AES-CBC' })),
+    ).toBeNull();
+    expect(
+      parseEncryptedEnvelope(JSON.stringify({ ...baseEnvelope, keyLength: 128 })),
+    ).toBeNull();
+  });
+
+  it('rejects valid AES-GCM ciphertext whose decrypted payload fails Habit Planner schema validation', async () => {
+    const salt = new Uint8Array(16).fill(7);
+    const iv = new Uint8Array(12).fill(9);
+    const header = {
+      format: ENCRYPTED_BACKUP_FORMAT,
+      version: 1,
+      kdf: 'PBKDF2',
+      hash: 'SHA-256',
+      iterations: ENCRYPTED_BACKUP_DEFAULT_ITERATIONS,
+      cipher: 'AES-GCM',
+      keyLength: 256,
+      salt: Buffer.from(salt).toString('base64'),
+      iv: Buffer.from(iv).toString('base64'),
+    };
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(VALID_PASSPHRASE),
+      'PBKDF2',
+      false,
+      ['deriveKey'],
+    );
+    const aesKey = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ENCRYPTED_BACKUP_DEFAULT_ITERATIONS },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt'],
+    );
+    const aad = new TextEncoder().encode(JSON.stringify(header));
+    const badPlaintext = new TextEncoder().encode(JSON.stringify({ version: 99, arbitrary: 'not-a-habit-draft' }));
+    const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, aesKey, badPlaintext);
+    const envelope = JSON.stringify({ ...header, ciphertext: Buffer.from(cipherBuf).toString('base64') });
+
+    await expect(decryptHabitBackup(envelope, VALID_PASSPHRASE)).rejects.toMatchObject({
+      name: 'EncryptedBackupError',
+      code: 'INVALID_DECRYPTED_DRAFT',
+    });
+  }, 15_000);
 });
