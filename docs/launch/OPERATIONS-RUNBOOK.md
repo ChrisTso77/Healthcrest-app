@@ -156,3 +156,17 @@ supports the preview source-recovery rehearsal; it does not establish production
 rollback, CMS restoration, off-device recovery, full accessibility or launch acceptance.
 The remaining step for independent preview validation is network access followed
 by commit-bound smoke. No additional production action was authorised by the results.
+
+## Approved interactive tools — unified publication & emergency withdrawal (HC-601)
+
+The four owner-approved interactive learning tools at `/learn/tools` are governed by a single server-side publication check (`approvedInteractiveToolsEnabled()` in `lib/education/tools/publication.ts`), decoupled from `HEALTHCREST_EDITORIAL_PREVIEW`.
+
+- **Authoritative emergency kill switch:** Set `HEALTHCREST_DISABLE_APPROVED_TOOLS=1` in the target Vercel environment (`Production` or `Preview`).
+- **Hosting architecture constraint (NOT instantaneous without redeployment):** Vercel does **not** inject changed environment variables into already-running immutable deployments. Although `/learn/tools`, `/sitemap.xml`, `SiteFooter`, `/learn`, `/learn/[slug]`, and `/next-step` all evaluate `approvedInteractiveToolsEnabled()` dynamically at request time, **a Vercel redeployment of the target commit after setting `HEALTHCREST_DISABLE_APPROVED_TOOLS=1` is required** for the change to take effect in production. Do not claim instantaneous withdrawal prior to redeployment completion and post-redeploy verification.
+- **Consistent disabled-state behaviour across all surfaces (verified after redeploy):**
+  1. `GET /learn/tools` returns `HTTP 404` with `<meta name="robots" content="noindex, nofollow">` and generic not-found title.
+  2. `GET /sitemap.xml` returns `HTTP 200` and omits `/learn/tools` (as well as unpublished `/learn/library`).
+  3. `SiteFooter`, `/learn`, `/learn/[slug]`, and `/next-step` (`HabitPlanner`) render zero links to `/learn/tools`.
+  4. The separate unpublished Evidence Library (`/learn/library`) and Explorer prototype (`/prototype/explorer-v2`) remain strictly `HTTP 404` + `noindex` in both enabled and disabled states.
+- **Verification after emergency withdrawal:** Check `curl -sI https://www.healthcrest.uk/learn/tools` (`HTTP 404`), `curl -s https://www.healthcrest.uk/sitemap.xml` (no `/learn/tools`), and confirm zero `/learn/tools` links on `/`, `/learn`, `/learn/movement-and-strength`, and `/next-step`. Re-enabling requires removing/unsetting `HEALTHCREST_DISABLE_APPROVED_TOOLS` and redeploying.
+

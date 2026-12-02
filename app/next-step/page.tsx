@@ -7,6 +7,7 @@ import { HabitPlanner, type HabitPillar } from '@/components/HabitPlanner';
 import '../landing.css';
 import './next-step.css';
 import { EditorialLearningLink } from '@/components/EditorialLearningLink';
+import { approvedInteractiveToolsEnabled } from '@/lib/education/tools/publication';
 
 export const metadata = pageMetadata(
   "My next step | Healthcrest",
@@ -22,6 +23,7 @@ export default async function NextStepPage({ searchParams }: {
   const topic = parseJourneyTopic(pillar);
   const initialPillar: HabitPillar = topic?.key ?? 'Fitness';
   const chosenStarter = topic ? findGuideStarter(initialPillar, starter) : undefined;
+  const toolsPublished = approvedInteractiveToolsEnabled();
   return (
     <div className="hc-landing hc-plan-page">
       <a className="hc-skip-link" href="#main-content">Skip to content</a>
@@ -33,7 +35,8 @@ export default async function NextStepPage({ searchParams }: {
         <EditorialLearningLink preservePage />
         <HabitPlanner initialPillar={initialPillar}
           initialAction={chosenStarter?.idea.text ?? (constraint ? journeyAction(initialPillar, constraint) : undefined)}
-          initialGuideSource={chosenStarter ? { title: chosenStarter.guide.title, href: learningGuideHref(initialPillar, constraint)! + '#try-this-week' } : undefined} />
+          initialGuideSource={chosenStarter ? { title: chosenStarter.guide.title, href: learningGuideHref(initialPillar, constraint)! + '#try-this-week' } : undefined}
+          toolsPublished={toolsPublished} />
       </main>
       <SiteFooter />
     </div>

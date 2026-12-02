@@ -1,5 +1,6 @@
 import { MeasurementNotice } from '@/components/MeasurementChoices';
 import { PlannerSafeLink } from '@/components/PlannerNavigationGuard';
+import { approvedInteractiveToolsEnabled } from '@/lib/education/tools/publication';
 import Image from 'next/image';
 import logo from '@/public/media/healthcrest-logo.png';
 
@@ -27,6 +28,7 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const toolsPublished = approvedInteractiveToolsEnabled();
   return (
     <footer className="hc-footer">
       <SiteBrand footer />
@@ -34,7 +36,7 @@ export function SiteFooter() {
         <p>OPTIMISING HEALTH</p>
         <nav aria-label="Footer navigation">
           <PlannerSafeLink href="/start" prefetch={false}>Start here</PlannerSafeLink>
-          <PlannerSafeLink href="/learn/tools" prefetch={false}>Interactive tools</PlannerSafeLink>
+          {toolsPublished && <PlannerSafeLink href="/learn/tools" prefetch={false}>Interactive tools</PlannerSafeLink>}
           <PlannerSafeLink href="/about" prefetch={false}>About &amp; sources</PlannerSafeLink>
           <PlannerSafeLink href="/contact" prefetch={false}>Contact</PlannerSafeLink>
           <PlannerSafeLink href="/storage" prefetch={false}>Browser storage</PlannerSafeLink>

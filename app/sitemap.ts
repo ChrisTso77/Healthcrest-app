@@ -3,6 +3,8 @@ import { LEARNING_GUIDES, GUIDE_SOURCE_CHECKED_ON } from '@/lib/education/learni
 import { approvedInteractiveToolsEnabled } from '@/lib/education/tools/publication';
 import { SITE_URL } from '@/lib/siteMetadata';
 
+export const dynamic = 'force-dynamic';
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = ['/', '/start', '/learn', ...(approvedInteractiveToolsEnabled() ? ['/learn/tools'] : []), '/engine', '/next-step', '/about', '/contact', '/storage', '/privacy'];
   return routes

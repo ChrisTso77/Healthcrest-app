@@ -40,8 +40,8 @@ function initialDrafts(): Record<HabitPillar, Draft> {
   };
 }
 
-export function HabitPlanner({ initialPillar, initialAction, initialGuideSource }: {
-  initialPillar: HabitPillar; initialAction?: string; initialGuideSource?: { title: string; href: string };
+export function HabitPlanner({ initialPillar, initialAction, initialGuideSource, toolsPublished = false }: {
+  initialPillar: HabitPillar; initialAction?: string; initialGuideSource?: { title: string; href: string }; toolsPublished?: boolean;
 }) {
   const ready = useSyncExternalStore(subscribeToReadiness, clientReady, serverReady);
   const removeError = 'The legacy browser copy could not be removed in this browser. Your current edits are unchanged.';
@@ -365,7 +365,7 @@ export function HabitPlanner({ initialPillar, initialAction, initialGuideSource 
           </div>
           <div className="hc-plan-field">
             <label htmlFor={id + '-support'}>What could make it easier? <span>(optional)</span></label>
-            <p id={id + '-support-help'}>A smaller version, a reminder, a change to your surroundings or support from someone else. <PlannerSafeLink href="/learn/tools#if-then-helper" prefetch={false} className="hc-text-link">Try the If–Then Obstacle Support tool</PlannerSafeLink>.</p>
+            <p id={id + '-support-help'}>A smaller version, a reminder, a change to your surroundings or support from someone else.{toolsPublished && <> <PlannerSafeLink href="/learn/tools#if-then-helper" prefetch={false} className="hc-text-link">Try the If–Then Obstacle Support tool</PlannerSafeLink>.</>}</p>
             <textarea id={id + '-support'} rows={2} maxLength={180} value={draft.support}
               aria-describedby={id + '-support-help'} onChange={event => update('support', event.target.value)} />
           </div>
