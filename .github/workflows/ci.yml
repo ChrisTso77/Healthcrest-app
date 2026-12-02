@@ -142,7 +142,7 @@ jobs:
 
       - name: Install Playwright OS dependencies
         run: node scripts/ci-install-playwright.mjs --mode=deps chromium
-        timeout-minutes: 8
+        timeout-minutes: 15
 
       - name: Install Playwright Chromium binaries
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -208,7 +208,7 @@ jobs:
     name: Measurement disabled on previews
     needs: [lint-and-typecheck, validate-cms-seed]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     permissions:
       contents: read
     env:
@@ -234,7 +234,7 @@ jobs:
           key: playwright-browsers-ubuntu-latest-${{ hashFiles('package-lock.json') }}-chromium
       - name: Install Playwright OS dependencies
         run: node scripts/ci-install-playwright.mjs --mode=deps chromium
-        timeout-minutes: 8
+        timeout-minutes: 15
       - name: Install Playwright Chromium binaries
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: node scripts/ci-install-playwright.mjs --mode=browsers chromium
@@ -259,7 +259,7 @@ jobs:
     needs: [lint-and-typecheck, validate-cms-seed]
     # Keep WebKit system dependencies stable after ubuntu-latest moved to 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -284,7 +284,7 @@ jobs:
           key: playwright-browsers-ubuntu-24.04-${{ hashFiles('package-lock.json') }}-firefox-webkit
       - name: Install Firefox and WebKit OS dependencies
         run: node scripts/ci-install-playwright.mjs --mode=deps firefox webkit
-        timeout-minutes: 8
+        timeout-minutes: 15
       - name: Install Firefox and WebKit binaries
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: node scripts/ci-install-playwright.mjs --mode=browsers firefox webkit

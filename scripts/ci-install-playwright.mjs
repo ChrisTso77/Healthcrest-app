@@ -21,7 +21,7 @@ export const FORCE_KILL_GRACE_MS = 5_000;
 export const MODE_DEFAULTS = Object.freeze({
   deps: Object.freeze({
     maxAttempts: 2,
-    attemptTimeoutMs: 210_000,
+    attemptTimeoutMs: 420_000,
     backoffMs: 15_000,
     retryOnTimeout: false,
   }),

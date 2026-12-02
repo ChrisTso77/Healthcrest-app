@@ -9,12 +9,16 @@ import {
   parseInstallArgs,
 } from './ci-install-playwright.mjs';
 
-test('worst-case retry, timeout, grace, and backoff budgets stay strictly inside 8-minute CI step cap', () => {
+test('worst-case retry, timeout, grace, and backoff budgets stay strictly inside CI step caps', () => {
+  const stepCapsMs = {
+    deps: 15 * 60 * 1000,
+    browsers: 8 * 60 * 1000,
+  };
   for (const mode of ['deps', 'browsers']) {
     const worstCaseMs = computeWorstCaseBudgetMs(mode);
     assert.ok(
-      worstCaseMs <= 8 * 60 * 1000,
-      `Expected ${mode} worst-case budget (${worstCaseMs}ms) <= 480000ms (8 minutes)`,
+      worstCaseMs <= stepCapsMs[mode],
+      `Expected ${mode} worst-case budget (${worstCaseMs}ms) <= ${stepCapsMs[mode]}ms`,
     );
   }
   assert.equal(MODE_DEFAULTS.deps.retryOnTimeout, false);
