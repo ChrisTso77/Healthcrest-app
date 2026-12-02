@@ -180,6 +180,8 @@ export function EncryptedBackupPrototype() {
   }
 
   function inspectRawPayload(raw: string, fileName: string) {
+    restoreSeqRef.current += 1;
+    setIsDecrypting(false);
     setRestoreError('');
     setRestoreStatus('');
     setRestorePassphrase('');
