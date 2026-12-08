@@ -68,6 +68,9 @@ jobs:
       - name: Verify bounded CI Playwright installer helper
         run: node --test scripts/ci-install-playwright.test.mjs
 
+      - name: Verify protected Body Scanner asset freeze
+        run: node --test scripts/body-scanner-integrity.test.mjs
+
   private-backup-windows:
     name: Private backup runner on Windows (synthetic data)
     runs-on: windows-latest

@@ -1,10 +1,28 @@
 # Current engineering state
 
-Updated 2 December 2026. Reconciled against verified protected `main` and live canonical `https://www.healthcrest.uk` at `cc0a79b4ec92b641c99fa527f96b2929af3b6c5c`. Historical sections below remain intact as their original revision records.
+Updated 8 December 2026. Reconciled against verified protected `main` and live canonical `https://www.healthcrest.uk` at `c92970ff749377c943607d41d7fb9c194f941bbc`. Historical sections below remain intact as their original revision records.
 
-## Verified production baseline — 2 December 2026
+## Verified production baseline — 8 December 2026
 
-- Protected `main` and live `https://www.healthcrest.uk` serve `cc0a79b4ec92b641c99fa527f96b2929af3b6c5c`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
+- Protected `main` and live `https://www.healthcrest.uk` serve `c92970ff749377c943607d41d7fb9c194f941bbc`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
+- Sequentially integrated and live-smoke-verified PRs since `cc0a79b4`:
+  - **PR #171 (`ce367325`)**: `HC-708` governance ledger, OWASP ASVS 5.0.0 register, and `docs/launch/EMERGENCY-CONTENT-WITHDRAWAL-RUNBOOK.md` reconciliation (`smoke 46914771154` PASS).
+  - **PR #172 (`55e2f884`)**: `HC-902` CI Playwright reliability — separated Chromium OS deps (`retryOnTimeout: false`) from SHA-pinned cached binaries and moved `Firefox and WebKit compatibility` to digest-pinned `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a7…` with `HOME: /root` (PR CI `46928637815` 6/6 PASS, post-merge `main` CI `46950576875` 6/6 PASS, `smoke 46950724120` PASS). Controlled `HC-903` 1-worker vs 2-worker benchmark (PR #173, closed without merging) retained `workers: 1` (`4.9m` vs `5.3m`).
+  - **PR #174 (`01908471`)**: `HC-904` homepage hummingbird poster preload (`fetchPriority="high"`) + video `preload="none"` and `HC-905` non-gating hosted `/learn/tools` diagnostic baseline (`scripts/tools-performance-diagnostic.mjs`); PR CI `46951080397` 6/6 PASS, post-merge `main` CI `46953173068` 6/6 PASS (`home` LCP `1070.86 ms` / Perf `100`; `/learn/tools` TBT `69.5 ms` / Perf `100`), `smoke 46953325614` PASS (`52s`).
+  - **PR #175 (`c92970ff`)**: Owner-authorised female Body Scanner visual upgrade replacing only `public/media/body-scan-female.webp` (`520×780` transparent RGBA WebP, `49,216 B`, `-4.5%`, zero metadata); `@clinical` APPROVE, `@security` PASS, `@verifier` PASS, PR CI `48053272389` 6/6 PASS, post-merge `main` CI `48054870147` 6/6 PASS, `smoke 48055196136` PASS (`1m 12s`).
+- **Frozen Body Scanner Baseline (enforced by `scripts/body-scanner-integrity.test.mjs`):**
+  - `components/BodyScanExplorer.tsx`: `af6535cf8a307dc8eff32a277e80fd725bf4c5336d779941a0ccdae2476bb686` (unchanged)
+  - `public/media/body-scan-female.webp`: `46f2a9cc7c5e1e69cc2e88daeb8d3d6a614e83c7fe481e30ed4c0725b6994116` (authorised PR #175 upgrade; previous `0526596ee38b6cee620567557e14ddf51b9eaca18b025a63860ed32fb737d6aa` preserved in Git at `01908471`)
+  - `public/media/body-scan-male.webp`: `eac28048c1100553b6875f6ef286efaf7aa2791acd95617909b3aa5b2e1ca8b6` (unchanged)
+- **Held-open / Deferred PRs (NOT merged, NOT deployed):**
+  - **PR #162 (`0af7d6c1`, OPEN, 6/6 CI `46918997873` PASS):** Hardened commit-bound `Independent Verifier Gate` publisher (on hold pending owner GitHub App provisioning & Phase 2.3 live dry-run evidence; ruleset `28425220` untouched).
+  - **PR #169 (`00fc1017`, DRAFT, 6/6 CI `46919005583` PASS):** Deferred post-launch encrypted Habit Planner backup prototype (owner Option C; absent from production).
+- **Security & Privacy Invariants:** Optional telemetry remains OFF. Strict nonce CSP remains Report-Only while upstream `vercel/next.js#102630` stays OPEN (`0` comments). Dedicated under-18 experiences remain CLOSED. `npm audit --omit=dev` and `npm audit` both report `0 vulnerabilities` (distinct from unverified Dependabot Alert `#18`, `HTTP 403` in VM).
+- **Pending Owner / Specialist Launch Blockers:** Urgent Windows Sanity backup freshness, independent encrypted off-device copy & isolated non-prod restore rehearsal (`L08`); live Sanity CMS `SG-01` preset sync (`preset-integrated-harmony` / `preset-uk-cmo-optimal` to `alcoholUnits: 0`, only after backup/restore passes); Dependabot Alert `#18` inspection; hosted Vercel Preview `HC-701` withdrawal drill; PR #162 GitHub App provisioning & 7th check; 36 batched clinical sign-offs (`HC-705`); DPIA/AADC/Safeguarding Policy adoption (`L05`); physical-device/AT matrix (`M-01–M-08`, `L04`); `L01` qualified independent human security review; rollback rehearsal (`L09`); monitoring/Search Console (`D06`); final `Gates A–D` sign-off.
+
+## Historical production baseline — 2 December 2026
+
+- Protected `main` and live `https://www.healthcrest.uk` served `cc0a79b4ec92b641c99fa527f96b2929af3b6c5c`, with GitHub ruleset `protect-main-production` (`28425220`) active (PR required, all 6 CI checks required, strict up-to-date branches, squash merge, conversation resolution, zero bypass actors).
 - Sequentially integrated and live-smoke-verified PRs since 1 December baseline `35cb1eda`:
   - **PR #160 (`32fbffbf`)**: Salvaged historical security policies, ASVS 5.0.0 register & preview-release script (`#139/#140`).
   - **PR #164 (`40cae08`)**: `SG-01`–`SG-06` all-ages safeguarding controls (`alcoholUnits: 0` optimal presets, age-scope notices, UK 4-nation/Childline/Shout/BSL `<UrgentSupport />`, external adult-only Body Scanner wrapper notice, `Clear page now`).
